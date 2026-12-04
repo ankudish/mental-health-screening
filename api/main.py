@@ -1,0 +1,153 @@
+"""REST API for the mental-health screening model (FastAPI).
+
+Endpoints: GET /health, GET /model/info, POST /predict, POST /predict/batch,
+           GET /features/{entity_id} (online feature store), GET /metrics (Prometheus)."""
+from __future__ import annotations
+
+import logging
+import os
+import time
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+
+from api.schemas import (BatchPredictRequest, BatchPredictResponse, HealthResponse, ModelInfo,
+                         PredictRequest, PredictResponse)
+from src.config import get_settings
+from src.models.predictor import Predictor
+
+log = logging.getLogger("api")
+
+REQUESTS = Counter("api_requests_total", "HTTP requests", ["endpoint", "status"])
+LATENCY = Histogram("api_request_latency_seconds", "End-to-end request latency", ["endpoint"],
+                    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2))
+PREDICTIONS = Counter("model_predictions_total", "Predictions by outcome", ["is_disorder", "condition"])
+PROBA = Histogram("model_disorder_probability", "Distribution of predicted probabilities",
+                  buckets=[i / 10 for i in range(11)])
+
+
+class AppState:
+    predictor: Predictor | None = None
+    feature_client = None
+    writer = None
+
+
+state = AppState()
+
+
+def _init_optional_backends() -> None:
+    """Redis feature store and prediction logging are optional: the API works without them."""
+    try:
+        from src.feature_store.client import FeatureStoreClient
+        state.feature_client = FeatureStoreClient()
+    except Exception as exc:  # pragma: no cover
+        log.warning("feature store unavailable: %s", exc)
+    if os.getenv("LOG_PREDICTIONS", "1") == "1":
+        try:
+            from src.db import get_engine
+            from src.monitoring.prediction_store import PredictionWriter
+            state.writer = PredictionWriter(get_engine())
+        except Exception as exc:  # pragma: no cover
+            log.warning("prediction logging disabled: %s", exc)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if state.predictor is None:
+        state.predictor = Predictor.load(get_settings().model_dir)
+    _init_optional_backends()
+    yield
+
+
+app = FastAPI(title="Mental Health Screening API", version="1.0.0", lifespan=lifespan,
+              description="Detects signs of anxiety / depression / suicidal ideation in anamnesis texts.")
+
+
+@app.middleware("http")
+async def metrics_middleware(request: Request, call_next):
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    path = request.scope.get("route").path if request.scope.get("route") else request.url.path
+    LATENCY.labels(path).observe(time.perf_counter() - t0)
+    REQUESTS.labels(path, str(response.status_code)).inc()
+    return response
+
+
+def _get_predictor() -> Predictor:
+    if state.predictor is None:
+        raise HTTPException(503, "model is not loaded")
+    return state.predictor
+
+
+def _log_prediction(rows: list[dict]) -> None:
+    if state.writer is None:
+        return
+    try:
+        state.writer.write_many(rows)
+    except Exception as exc:  # logging must never break serving
+        log.warning("could not log predictions: %s", exc)
+
+
+def _predict_one(req: PredictRequest) -> tuple[PredictResponse, dict]:
+    try:
+        pred = _get_predictor().predict(req.text)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    PREDICTIONS.labels(str(pred.is_disorder).lower(), pred.suspected_condition).inc()
+    PROBA.observe(pred.disorder_probability)
+    row = {"message_key": f"api:{uuid.uuid4()}", "entity_id": req.patient_id, "source": "api",
+           "model_version": pred.model_version, "disorder_proba": pred.disorder_probability,
+           "is_disorder_pred": int(pred.is_disorder), "predicted_label": pred.suspected_condition,
+           "latency_ms": pred.latency_ms, "features": pred.features}
+    return PredictResponse(**pred.to_dict()), row
+
+
+@app.get("/health", response_model=HealthResponse)
+def health():
+    redis_ok = bool(state.feature_client and state.feature_client.online.ping())
+    loaded = state.predictor is not None
+    return HealthResponse(status="ok" if loaded else "degraded", model_loaded=loaded,
+                          model_version=state.predictor.version if loaded else None, redis=redis_ok)
+
+
+@app.get("/model/info", response_model=ModelInfo)
+def model_info():
+    p = _get_predictor()
+    return ModelInfo(model_version=p.version, algorithm=p.bundle.get("algorithm", "unknown"),
+                     threshold=p.threshold, metrics=p.card.get("metrics", {}), latency_ms=p.card.get("latency_ms"))
+
+
+@app.post("/predict", response_model=PredictResponse)
+def predict(req: PredictRequest, background: BackgroundTasks):
+    resp, row = _predict_one(req)
+    background.add_task(_log_prediction, [row])
+    return resp
+
+
+@app.post("/predict/batch", response_model=BatchPredictResponse)
+def predict_batch(req: BatchPredictRequest, background: BackgroundTasks):
+    t0 = time.perf_counter()
+    results = [_predict_one(item) for item in req.items]
+    background.add_task(_log_prediction, [r for _, r in results])
+    return BatchPredictResponse(predictions=[p for p, _ in results],
+                                total_latency_ms=round((time.perf_counter() - t0) * 1000, 2))
+
+
+@app.get("/features/{entity_id}")
+def features(entity_id: int):
+    if state.feature_client is None:
+        raise HTTPException(503, "feature store is not available")
+    try:
+        feats = state.feature_client.get_online_features(entity_id)
+    except Exception as exc:
+        raise HTTPException(503, f"feature store error: {exc}") from exc
+    if feats is None:
+        raise HTTPException(404, f"no features for entity {entity_id}")
+    return {"entity_id": entity_id, "features": feats}
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
