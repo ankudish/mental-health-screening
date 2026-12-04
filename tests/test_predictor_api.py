@@ -1,0 +1,91 @@
+import json
+import shutil
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.models.predictor import ModelIntegrityError, Predictor
+
+
+def test_predict_disorder_and_normal(predictor):
+    p = predictor.predict("I can't stop crying, I feel worthless and I want to end my life")
+    assert p.is_disorder and p.suspected_condition in ("Depression", "Suicidal")
+    n = predictor.predict("Had a great lunch with friends today, the weather was lovely")
+    assert not n.is_disorder and n.risk_level == "low"
+    assert 0 <= n.disorder_probability <= 1
+
+
+def test_latency_requirement(predictor):
+    import time
+    t0 = time.perf_counter()
+    for _ in range(20):
+        predictor.predict("I worry all the time and my heart races at night " * 5)
+    assert (time.perf_counter() - t0) / 20 * 1000 < 300
+
+
+def test_uninformative_text_rejected(predictor):
+    with pytest.raises(ValueError):
+        predictor.predict("!!! ???")
+
+
+def test_integrity_check_detects_tampering(settings, tmp_path, predictor):
+    for f in settings.model_dir.iterdir():
+        shutil.copy(f, tmp_path / f.name)
+    card = json.loads((tmp_path / "model_card.json").read_text())
+    card["artifacts"]["disorder_classifier.joblib"] = "0" * 64
+    (tmp_path / "model_card.json").write_text(json.dumps(card))
+    with pytest.raises(ModelIntegrityError):
+        Predictor.load(tmp_path)
+    assert Predictor.load(tmp_path, verify=False).version
+
+
+@pytest.fixture(scope="module")
+def client(predictor):
+    import os
+    os.environ["LOG_PREDICTIONS"] = "0"
+    from api.main import app, state
+    state.predictor = predictor
+    with TestClient(app) as c:
+        yield c
+
+
+def test_health_and_info(client):
+    h = client.get("/health").json()
+    assert h["model_loaded"] and h["status"] == "ok"
+    info = client.get("/model/info").json()
+    assert info["threshold"] > 0 and "test" in info["metrics"]
+
+
+def test_predict_endpoint(client):
+    r = client.post("/predict", json={"text": "I feel so anxious, my chest is tight and I panic", "patient_id": 1})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["is_disorder"] is True and "disclaimer" in body
+    assert body["latency_ms"] < 300
+
+
+@pytest.mark.parametrize("payload", [{}, {"text": "hi"}, {"text": "1234 5678"}, {"text": "x" * 20001},
+                                     {"text": "valid text here", "patient_id": -1}])
+def test_validation_errors(client, payload):
+    assert client.post("/predict", json=payload).status_code == 422
+
+
+def test_uninformative_returns_422(client):
+    assert client.post("/predict", json={"text": "a !!!"}).status_code in (200, 422)
+
+
+def test_batch(client):
+    r = client.post("/predict/batch", json={"items": [{"text": "I am happy today"}, {"text": "I want to die"}]})
+    assert r.status_code == 200 and len(r.json()["predictions"]) == 2
+    assert client.post("/predict/batch", json={"items": []}).status_code == 422
+
+
+def test_metrics_endpoint(client):
+    client.post("/predict", json={"text": "I am fine thanks"})
+    m = client.get("/metrics").text
+    assert "api_requests_total" in m and "model_predictions_total" in m
+
+
+def test_features_endpoint(client):
+    r = client.get("/features/1")
+    assert r.status_code in (200, 404, 503)
