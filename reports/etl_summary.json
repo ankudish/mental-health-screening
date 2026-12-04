@@ -1,0 +1,149 @@
+{
+  "raw_rows": {
+    "unbalanced": 49612,
+    "combined_test": 992
+  },
+  "cleaning": {
+    "input_rows": 50604,
+    "dropped_missing_text": 0,
+    "dropped_missing_or_unknown_label": 0,
+    "truncated_long_texts": 287,
+    "dropped_uninformative": 5,
+    "dropped_conflicting_label_duplicates": 33,
+    "dropped_exact_duplicates": 676,
+    "output_rows": 49394,
+    "dropped_train_rows_leaking_into_external_test": 496
+  },
+  "enriched_rows": 49394,
+  "features_rows": 49394,
+  "feature_store_backfill_rows": 49394,
+  "redis_materialized": 49394,
+  "layer_counts": {
+    "feature_store_offline": 49394,
+    "raw": 50604,
+    "enriched": 49394,
+    "features": 49394,
+    "cleaned": 49394
+  },
+  "split_balance": [
+    {
+      "split": "external",
+      "label": "Anxiety",
+      "n": 248,
+      "pct": 25.0
+    },
+    {
+      "split": "external",
+      "label": "Depression",
+      "n": 248,
+      "pct": 25.0
+    },
+    {
+      "split": "external",
+      "label": "Normal",
+      "n": 248,
+      "pct": 25.0
+    },
+    {
+      "split": "external",
+      "label": "Suicidal",
+      "n": 248,
+      "pct": 25.0
+    },
+    {
+      "split": "test",
+      "label": "Anxiety",
+      "n": 799,
+      "pct": 11.0
+    },
+    {
+      "split": "test",
+      "label": "Depression",
+      "n": 2139,
+      "pct": 29.45
+    },
+    {
+      "split": "test",
+      "label": "Normal",
+      "n": 2682,
+      "pct": 36.93
+    },
+    {
+      "split": "test",
+      "label": "Suicidal",
+      "n": 1642,
+      "pct": 22.61
+    },
+    {
+      "split": "train",
+      "label": "Anxiety",
+      "n": 3724,
+      "pct": 10.99
+    },
+    {
+      "split": "train",
+      "label": "Depression",
+      "n": 9979,
+      "pct": 29.45
+    },
+    {
+      "split": "train",
+      "label": "Normal",
+      "n": 12516,
+      "pct": 36.94
+    },
+    {
+      "split": "train",
+      "label": "Suicidal",
+      "n": 7661,
+      "pct": 22.61
+    },
+    {
+      "split": "val",
+      "label": "Anxiety",
+      "n": 798,
+      "pct": 10.99
+    },
+    {
+      "split": "val",
+      "label": "Depression",
+      "n": 2138,
+      "pct": 29.45
+    },
+    {
+      "split": "val",
+      "label": "Normal",
+      "n": 2682,
+      "pct": 36.94
+    },
+    {
+      "split": "val",
+      "label": "Suicidal",
+      "n": 1642,
+      "pct": 22.62
+    }
+  ],
+  "enriched_features": [
+    "n_chars",
+    "n_words",
+    "n_sentences",
+    "avg_word_len",
+    "type_token_ratio",
+    "upper_ratio",
+    "exclaim_count",
+    "question_count",
+    "url_count",
+    "first_person_sg_ratio",
+    "first_person_pl_ratio",
+    "other_person_ratio",
+    "negation_ratio",
+    "absolutist_ratio",
+    "neg_emotion_ratio",
+    "pos_emotion_ratio",
+    "has_suicidal_kw",
+    "lex_depression",
+    "lex_anxiety",
+    "lex_suicidal"
+  ],
+  "elapsed_sec": 74.2
+}
