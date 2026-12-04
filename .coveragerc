@@ -1,0 +1,10 @@
+[run]
+source = src, api, streaming
+omit =
+    src/models/train.py
+    src/data/eda.py
+    src/models/evaluation.py
+    src/utils/plotting.py
+[report]
+show_missing = True
+skip_covered = False

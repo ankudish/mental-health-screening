@@ -1,0 +1,19 @@
+groups:
+  - name: mental-health-model
+    rules:
+      - alert: HighP95Latency
+        expr: histogram_quantile(0.95, sum(rate(api_request_latency_seconds_bucket{endpoint="/predict"}[5m])) by (le)) > 0.3
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "p95 latency of /predict is above the 300 ms SLA"}
+      - alert: PositiveRateShift
+        expr: sum(rate(model_predictions_total{is_disorder="true"}[1h])) / sum(rate(model_predictions_total[1h])) > 0.85
+           or sum(rate(model_predictions_total{is_disorder="true"}[1h])) / sum(rate(model_predictions_total[1h])) < 0.3
+        for: 30m
+        labels: {severity: warning}
+        annotations: {summary: "Share of positive predictions left the expected 0.3-0.85 band (possible drift)"}
+      - alert: HighErrorRate
+        expr: sum(rate(api_requests_total{status=~"5.."}[5m])) / sum(rate(api_requests_total[5m])) > 0.01
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "More than 1% of API requests fail"}

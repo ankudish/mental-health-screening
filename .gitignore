@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+.ipynb_checkpoints/
+
+# Secrets / local config
+.env
+
+# Data: keep the two source files used by the project, skip the unused 27 MB one
+data/raw/mental_health_feature_engineered.csv
+data/processed/*
+!data/processed/.gitkeep
+
+# Heavy intermediate artifacts (re-created by `python -m src.models.train`)
+reports/experiments/*.joblib
+reports/*.log
+reports/experiments/*.log
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
