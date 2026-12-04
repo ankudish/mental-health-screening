@@ -1,0 +1,522 @@
+{
+  "structure": {
+    "shape": [
+      50604,
+      4
+    ],
+    "dtypes": {
+      "raw_id": "int64",
+      "dataset": "object",
+      "text": "object",
+      "status": "object"
+    },
+    "missing": {
+      "raw_id": 0,
+      "dataset": 0,
+      "text": 0,
+      "status": 0
+    },
+    "duplicated_texts": 667,
+    "status_counts": {
+      "combined_test": {
+        "Anxiety": 248,
+        "Depression": 248,
+        "Normal": 248,
+        "Suicidal": 248
+      },
+      "unbalanced": {
+        "Anxiety": 5503,
+        "Depression": 14506,
+        "Normal": 18391,
+        "Suicidal": 11212
+      }
+    },
+    "words_describe": {
+      "count": 50604.0,
+      "mean": 79.58,
+      "std": 125.99,
+      "min": 1.0,
+      "25%": 14.0,
+      "50%": 48.0,
+      "75%": 111.0,
+      "max": 9684.0
+    }
+  },
+  "class_balance": {
+    "combined_test": {
+      "counts": {
+        "Normal": 248,
+        "Depression": 248,
+        "Anxiety": 248,
+        "Suicidal": 248
+      },
+      "share": {
+        "Normal": 0.25,
+        "Depression": 0.25,
+        "Anxiety": 0.25,
+        "Suicidal": 0.25
+      },
+      "disorder_share": 0.75,
+      "imbalance_ratio_max_min": 1.0
+    },
+    "unbalanced": {
+      "counts": {
+        "Normal": 17880,
+        "Depression": 14256,
+        "Suicidal": 10945,
+        "Anxiety": 5321
+      },
+      "share": {
+        "Normal": 0.3694,
+        "Depression": 0.2945,
+        "Suicidal": 0.2261,
+        "Anxiety": 0.1099
+      },
+      "disorder_share": 0.6306,
+      "imbalance_ratio_max_min": 3.36
+    }
+  },
+  "numeric_stats": {
+    "n_chars": {
+      "count": 49394.0,
+      "mean": 390.1055,
+      "std": 449.001,
+      "min": 4.0,
+      "25%": 74.0,
+      "50%": 246.0,
+      "75%": 563.0,
+      "max": 3538.0,
+      "skew": 2.632
+    },
+    "n_words": {
+      "count": 49394.0,
+      "mean": 76.5202,
+      "std": 87.0599,
+      "min": 1.0,
+      "25%": 14.0,
+      "50%": 48.0,
+      "75%": 111.0,
+      "max": 660.0,
+      "skew": 2.501
+    },
+    "n_sentences": {
+      "count": 49394.0,
+      "mean": 5.0914,
+      "std": 6.0874,
+      "min": 1.0,
+      "25%": 1.0,
+      "50%": 3.0,
+      "75%": 7.0,
+      "max": 121.0,
+      "skew": 3.266
+    },
+    "avg_word_len": {
+      "count": 49394.0,
+      "mean": 4.0559,
+      "std": 0.9794,
+      "min": 1.1,
+      "25%": 3.7121,
+      "50%": 3.9747,
+      "75%": 4.2667,
+      "max": 153.0,
+      "skew": 73.989
+    },
+    "type_token_ratio": {
+      "count": 49394.0,
+      "mean": 0.7859,
+      "std": 0.1644,
+      "min": 0.0053,
+      "25%": 0.65,
+      "50%": 0.7794,
+      "75%": 0.9474,
+      "max": 1.0,
+      "skew": -0.167
+    },
+    "upper_ratio": {
+      "count": 49394.0,
+      "mean": 0.0348,
+      "std": 0.0929,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0233,
+      "75%": 0.0385,
+      "max": 1.0,
+      "skew": 8.39
+    },
+    "exclaim_count": {
+      "count": 49394.0,
+      "mean": 0.1266,
+      "std": 0.6543,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0,
+      "max": 30.0,
+      "skew": 11.629
+    },
+    "question_count": {
+      "count": 49394.0,
+      "mean": 0.4349,
+      "std": 0.9722,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 1.0,
+      "max": 17.0,
+      "skew": 3.994
+    },
+    "url_count": {
+      "count": 49394.0,
+      "mean": 0.0105,
+      "std": 0.1283,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0,
+      "max": 10.0,
+      "skew": 28.057
+    },
+    "first_person_sg_ratio": {
+      "count": 49394.0,
+      "mean": 0.0947,
+      "std": 0.0689,
+      "min": 0.0,
+      "25%": 0.037,
+      "50%": 0.1022,
+      "75%": 0.14,
+      "max": 0.663,
+      "skew": 0.404
+    },
+    "first_person_pl_ratio": {
+      "count": 49394.0,
+      "mean": 0.003,
+      "std": 0.0154,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0,
+      "max": 0.3636,
+      "skew": 9.432
+    },
+    "other_person_ratio": {
+      "count": 49394.0,
+      "mean": 0.0237,
+      "std": 0.0447,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.029,
+      "max": 0.5,
+      "skew": 3.237
+    },
+    "negation_ratio": {
+      "count": 49394.0,
+      "mean": 0.0244,
+      "std": 0.0369,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0153,
+      "75%": 0.035,
+      "max": 1.0,
+      "skew": 4.369
+    },
+    "absolutist_ratio": {
+      "count": 49394.0,
+      "mean": 0.0143,
+      "std": 0.0256,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0211,
+      "max": 1.0,
+      "skew": 5.658
+    },
+    "neg_emotion_ratio": {
+      "count": 49394.0,
+      "mean": 0.0123,
+      "std": 0.0297,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0149,
+      "max": 0.8132,
+      "skew": 6.981
+    },
+    "pos_emotion_ratio": {
+      "count": 49394.0,
+      "mean": 0.0103,
+      "std": 0.0305,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.009,
+      "max": 0.5,
+      "skew": 6.751
+    },
+    "has_suicidal_kw": {
+      "count": 49394.0,
+      "mean": 0.1748,
+      "std": 0.3798,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0,
+      "max": 1.0,
+      "skew": 1.713
+    },
+    "lex_depression": {
+      "count": 49394.0,
+      "mean": 0.0069,
+      "std": 0.0237,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0051,
+      "max": 1.0,
+      "skew": 11.494
+    },
+    "lex_anxiety": {
+      "count": 49394.0,
+      "mean": 0.0099,
+      "std": 0.0248,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.011,
+      "max": 0.6667,
+      "skew": 6.57
+    },
+    "lex_suicidal": {
+      "count": 49394.0,
+      "mean": 0.0103,
+      "std": 0.0237,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0123,
+      "max": 0.75,
+      "skew": 5.94
+    }
+  },
+  "outliers": {
+    "n_words": 0,
+    "n_chars": 0,
+    "exclaim_count": 3339,
+    "upper_ratio": 2044,
+    "truncated_over_600_words": 270
+  },
+  "correlations": {
+    "target_spearman": {
+      "n_words": 0.6634,
+      "n_chars": 0.6587,
+      "type_token_ratio": -0.6374,
+      "n_sentences": 0.5509,
+      "neg_emotion_ratio": 0.4458,
+      "absolutist_ratio": 0.4117,
+      "lex_suicidal": 0.4051,
+      "first_person_sg_ratio": 0.3904,
+      "lex_depression": 0.3472,
+      "lex_anxiety": 0.3467,
+      "has_suicidal_kw": 0.3356,
+      "negation_ratio": 0.3323,
+      "question_count": 0.1842,
+      "pos_emotion_ratio": 0.1772,
+      "upper_ratio": 0.0958,
+      "other_person_ratio": 0.0727,
+      "avg_word_len": -0.0713,
+      "first_person_pl_ratio": 0.0512,
+      "exclaim_count": 0.0138,
+      "url_count": -0.0045
+    },
+    "highly_correlated_pairs": [
+      [
+        "n_chars",
+        "n_words",
+        0.997
+      ],
+      [
+        "n_chars",
+        "n_sentences",
+        0.801
+      ],
+      [
+        "n_chars",
+        "type_token_ratio",
+        -0.896
+      ],
+      [
+        "n_words",
+        "type_token_ratio",
+        -0.908
+      ]
+    ]
+  },
+  "kruskal_by_class": {
+    "n_chars": {
+      "H": 21557.5,
+      "p_value": 0.0
+    },
+    "n_words": {
+      "H": 21805.1,
+      "p_value": 0.0
+    },
+    "n_sentences": {
+      "H": 15545.5,
+      "p_value": 0.0
+    },
+    "avg_word_len": {
+      "H": 2321.0,
+      "p_value": 0.0
+    },
+    "type_token_ratio": {
+      "H": 20131.1,
+      "p_value": 0.0
+    },
+    "upper_ratio": {
+      "H": 4198.8,
+      "p_value": 0.0
+    },
+    "exclaim_count": {
+      "H": 1194.3,
+      "p_value": 1.2558536086324914e-258
+    },
+    "question_count": {
+      "H": 2262.1,
+      "p_value": 0.0
+    },
+    "url_count": {
+      "H": 276.1,
+      "p_value": 1.4557628019654913e-59
+    },
+    "first_person_sg_ratio": {
+      "H": 8248.4,
+      "p_value": 0.0
+    },
+    "first_person_pl_ratio": {
+      "H": 148.8,
+      "p_value": 4.672238382687963e-32
+    },
+    "other_person_ratio": {
+      "H": 329.8,
+      "p_value": 3.50181738490025e-71
+    },
+    "negation_ratio": {
+      "H": 5752.9,
+      "p_value": 0.0
+    },
+    "absolutist_ratio": {
+      "H": 8441.3,
+      "p_value": 0.0
+    },
+    "neg_emotion_ratio": {
+      "H": 9924.5,
+      "p_value": 0.0
+    },
+    "pos_emotion_ratio": {
+      "H": 1604.6,
+      "p_value": 0.0
+    },
+    "has_suicidal_kw": {
+      "H": 11205.8,
+      "p_value": 0.0
+    },
+    "lex_depression": {
+      "H": 8122.5,
+      "p_value": 0.0
+    },
+    "lex_anxiety": {
+      "H": 8724.2,
+      "p_value": 0.0
+    },
+    "lex_suicidal": {
+      "H": 11084.1,
+      "p_value": 0.0
+    }
+  },
+  "top_words": {
+    "Normal": [
+      "time",
+      "day",
+      "good",
+      "got",
+      "filler",
+      "still",
+      "back",
+      "work",
+      "make",
+      "see",
+      "love",
+      "need",
+      "help",
+      "today",
+      "mom"
+    ],
+    "Anxiety": [
+      "anxiety",
+      "time",
+      "something",
+      "day",
+      "anyone",
+      "feeling",
+      "life",
+      "back",
+      "anxious",
+      "things",
+      "work",
+      "help",
+      "got",
+      "always",
+      "panic"
+    ],
+    "Depression": [
+      "life",
+      "depression",
+      "time",
+      "cannot",
+      "day",
+      "help",
+      "never",
+      "anything",
+      "hate",
+      "feeling",
+      "things",
+      "friends",
+      "better",
+      "make",
+      "anymore"
+    ],
+    "Suicidal": [
+      "life",
+      "cannot",
+      "time",
+      "die",
+      "anymore",
+      "never",
+      "help",
+      "kill",
+      "fucking",
+      "day",
+      "friends",
+      "end",
+      "everything",
+      "live",
+      "suicide"
+    ]
+  },
+  "categorical": {
+    "has_suicidal_kw_by_label": {
+      "0.0": {
+        "Anxiety": 0.945,
+        "Depression": 0.803,
+        "Normal": 0.993,
+        "Suicidal": 0.523
+      },
+      "1.0": {
+        "Anxiety": 0.055,
+        "Depression": 0.197,
+        "Normal": 0.007,
+        "Suicidal": 0.477
+      }
+    }
+  }
+}
