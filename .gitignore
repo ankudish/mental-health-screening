@@ -26,3 +26,7 @@ reports/experiments/*.log
 .DS_Store
 .idea/
 .vscode/
+
+# Generated HTML (PDF is committed)
+docs/report.html
+docs/presentation.html

@@ -1,0 +1,126 @@
+# Mental Health Screening — ML-система (Итоговая аттестация, вариант Г)
+
+Система находит признаки ментальных расстройств (тревожность, депрессия, суицидальные мысли) в текстах анамнеза.
+Она покрывает весь цикл: сбор требований → слои данных в PostgreSQL → Feature Store (PostgreSQL + Redis) → обучение и подбор моделей → REST API → потоковая обработка в Kafka → мониторинг → Docker Compose.
+
+**Бизнес-требования:** Recall ≥ 0.85 · FPR < 0.15 · работа в реальном времени · инференс < 300 мс.
+
+## Результаты
+
+| Выборка | ROC-AUC | Recall | FPR | Требования |
+|---|---|---|---|---|
+| test (hold-out, 7 262) | 0.9887 | **0.971** | **0.082** | ✅ |
+| external (независимый, 992), порог из val | 0.9661 | 0.981 | 0.331 | ❌ сдвиг домена |
+| external после перекалибровки порога (50/50) | — | 0.916 | 0.109 | ✅ |
+
+Финальная модель — **LightGBM** (TF-IDF 1–2-граммы + 13 психолингвистических и лексиконных признаков). Латентность p50 / p95 — 12.4 / 24.9 мс.
+
+| Модель (после подбора) | CV ROC-AUC | val ROC-AUC | val FPR при Recall = 0.85 |
+|---|---|---|---|
+| Logistic Regression | 0.9831 | 0.9823 | 0.0242 |
+| Linear SVM | 0.9832 | 0.9823 | 0.0242 |
+| LightGBM | 0.9875 | 0.9871 | 0.0134 |
+| MLP (SVD+NN) | 0.9773 | 0.9754 | 0.0332 |
+
+Гипотезы: H1 ✅ H2 ✅ H3 ❌ H4 ✅ H5 ❌ H6 ✅ (подробно в `reports/hypotheses.json` и в отчёте).
+Главная находка: в external Normal-тексты длиннее, чем в train (медиана 28 слов против 11), из-за этого при пороге из val растёт FPR.
+Ранжирование сохраняется: после перекалибровки порога требования выполняются. PSI-монитор поднимает alert по `log_n_words`.
+
+
+## Архитектура
+
+![architecture](docs/architecture.png)
+
+| Слой | Технологии | Где в коде |
+|---|---|---|
+| Источники | Kaggle CSV, Wikipedia (веб-скрейпинг), поток текстов | `data/raw`, `src/features/lexicon.py` |
+| Слои данных | PostgreSQL 16: `raw` → `cleaned` → `enriched` → `features` | `sql/schema.sql`, `sql/layers.sql`, `src/etl_pipeline.py` |
+| Feature Store | offline: PostgreSQL (backfill, point-in-time); online: Redis; Python API | `src/feature_store/`, `sql/layers.sql` |
+| ML | scikit-learn, LightGBM: LogReg / Linear SVM / LightGBM / MLP, RandomizedSearchCV | `src/models/`, `notebooks/02-04` |
+| Сервинг | FastAPI + pydantic, Prometheus-метрики | `api/` |
+| Стриминг | Kafka (KRaft): идемпотентный producer, consumer group с commit после записи в БД, DLQ | `streaming/` |
+| Мониторинг | Prometheus + alert rules, PSI-дрейф, журнал предсказаний | `deployment/`, `src/monitoring/` |
+
+## Структура репозитория
+
+```
+├── README.md, requirements.txt, .env.example, docker-compose.yml, pytest.ini
+├── data/
+│   ├── raw/            исходные CSV (Kaggle)
+│   ├── external/       лексикон из веб-скрейпинга (condition_lexicon.json)
+│   └── samples/        пример features-слоя
+├── sql/                schema.sql (схемы и таблицы), layers.sql (функции слоёв и Feature Store), queries.sql
+├── notebooks/          01_data_preparation · 02_baseline_model · 03_model_experiments · 04_final_model
+├── src/
+│   ├── data/           загрузка в raw, очистка, EDA
+│   ├── features/       психолингвистические признаки, лексикон (скрейпинг), сборка признаков
+│   ├── feature_store/  offline (PG), online (Redis), client API
+│   ├── models/         пайплайны, метрики, обучение и подбор, оценка, Predictor
+│   ├── experiments/    проверка гипотез, A/B-тест
+│   ├── monitoring/     журнал предсказаний, PSI-дрейф
+│   └── etl_pipeline.py
+├── api/                FastAPI-сервис
+├── streaming/          Kafka producer / consumer
+├── tests/              unit и integration тесты
+├── deployment/         Dockerfile, Prometheus, alert rules
+├── models/             артефакты модели + model_card.json (версии, sha256, метрики)
+├── reports/            JSON с результатами ETL, EDA, экспериментов, гипотез и A/B
+└── docs/               architecture.png, requirements.md, experiment_plan.md, report.pdf, presentation.pdf
+```
+
+## Быстрый старт
+
+### 1. Всё в Docker
+
+```bash
+cp .env.example .env
+docker compose up -d postgres redis kafka kafka-init   # инфраструктура
+docker compose --profile jobs run etl                  # CSV -> raw -> cleaned -> enriched -> features -> Feature Store
+docker compose up -d api consumer prometheus           # API (localhost:8000), 2 консьюмера, Prometheus (localhost:9090)
+docker compose --profile jobs run producer             # отправить 500 текстов в Kafka
+docker compose --profile jobs run drift-monitor        # отчёт о дрейфе (PSI)
+```
+
+Документация API (Swagger): http://localhost:8000/docs
+
+```bash
+curl -s -X POST localhost:8000/predict -H 'Content-Type: application/json' -d '{"text": "I cannot sleep, I feel empty and hopeless", "patient_id": 42}'
+```
+
+### 2. Локальная разработка
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+docker compose up -d postgres redis kafka kafka-init
+python -m src.features.lexicon          # (необязательно) заново собрать лексикон с Wikipedia
+python -m src.etl_pipeline              # слои данных + Feature Store
+python -m src.data.eda                  # EDA: графики в docs/figures, сводка в reports/eda_summary.json
+python -m src.models.train --stage all  # baseline -> сравнение -> подбор (~40 мин) -> финальная модель
+python -m src.experiments.hypotheses    # проверка гипотез H1-H5
+python -m src.experiments.ab_test       # размер выборки и офлайн-симуляция A/B
+uvicorn api.main:app --reload           # API
+python -m streaming.consumer & python -m streaming.producer --split external --limit 500
+```
+
+Ноутбуки: `python notebooks/build_notebooks.py && jupyter nbconvert --to notebook --execute --inplace notebooks/0*.ipynb`
+
+### 3. Тесты
+
+```bash
+pytest --cov --cov-report=term          # unit + integration (integration-тесты пропускаются, если нет PG, Redis или Kafka)
+pytest -m "not integration"             # только unit
+```
+
+## Документация
+
+* [docs/requirements.md](docs/requirements.md): бизнес-задача, метрики, функциональные и нефункциональные требования (1.1)
+* [docs/architecture.png](docs/architecture.png): архитектурная диаграмма (1.2)
+* [docs/experiment_plan.md](docs/experiment_plan.md): гипотезы и дизайн A/B-теста (1.3)
+* [docs/report.pdf](docs/report.pdf): отчёт · [docs/presentation.pdf](docs/presentation.pdf): презентация
+* [models/model_card.json](models/model_card.json): версия модели, гиперпараметры, метрики, sha256, версии библиотек
+
+## Важно
+
+Модель — инструмент **скрининга**, а не диагностики: положительный результат проверяет специалист.
+Датасет состоит из постов в соцсетях на английском. Для клинического применения модель нужно дообучить на реальных анамнезах.
