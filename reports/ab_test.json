@@ -1,0 +1,100 @@
+{
+  "design": {
+    "control": "baseline v0 (TF-IDF+LogReg, default)",
+    "treatment": "final v1 (lightgbm)",
+    "split": "50/50 by sha256(entity_id) - sticky per patient",
+    "primary_metric": "recall on clinician-confirmed cases",
+    "guardrails": [
+      "FPR < 0.15 (non-inferiority margin 0.02)",
+      "p95 latency < 300 ms",
+      "5xx rate < 1%"
+    ],
+    "data_source": "Kafka anamnesis.incoming.* + ml.predictions.true_label (clinician feedback)"
+  },
+  "sample_size": [
+    {
+      "p_control": 0.9438864628820961,
+      "mde": 0.01,
+      "alpha": 0.05,
+      "power": 0.8,
+      "positives_per_arm": 5984,
+      "texts_per_arm": 9488
+    },
+    {
+      "p_control": 0.9438864628820961,
+      "mde": 0.02,
+      "alpha": 0.05,
+      "power": 0.8,
+      "positives_per_arm": 1345,
+      "texts_per_arm": 2132
+    },
+    {
+      "p_control": 0.9438864628820961,
+      "mde": 0.03,
+      "alpha": 0.05,
+      "power": 0.8,
+      "positives_per_arm": 524,
+      "texts_per_arm": 830
+    }
+  ],
+  "offline_simulation_test": {
+    "A": {
+      "n": 3663,
+      "positives": 2243,
+      "tp": 2123,
+      "recall": 0.9465002229157379,
+      "fp": 127,
+      "negatives": 1420,
+      "fpr": 0.08943661971830986
+    },
+    "B": {
+      "n": 3599,
+      "positives": 2337,
+      "tp": 2259,
+      "recall": 0.9666238767650834,
+      "fp": 108,
+      "negatives": 1262,
+      "fpr": 0.08557844690966719
+    },
+    "recall_test": {
+      "z": 3.3474553168213315,
+      "p_value": 0.0004077856724829357,
+      "significant": true
+    },
+    "fpr_noninferiority": {
+      "z": -2.1811699235817787,
+      "p_value": 0.014585425260556974,
+      "non_inferior": true
+    }
+  },
+  "offline_simulation_external": {
+    "A": {
+      "n": 521,
+      "positives": 393,
+      "tp": 376,
+      "recall": 0.9567430025445293,
+      "fp": 36,
+      "negatives": 128,
+      "fpr": 0.28125
+    },
+    "B": {
+      "n": 471,
+      "positives": 351,
+      "tp": 343,
+      "recall": 0.9772079772079773,
+      "fp": 40,
+      "negatives": 120,
+      "fpr": 0.3333333333333333
+    },
+    "recall_test": {
+      "z": 1.5463687441634035,
+      "p_value": 0.061007769120402795,
+      "significant": false
+    },
+    "fpr_noninferiority": {
+      "z": 0.5476838215060336,
+      "p_value": 0.7080454885851257,
+      "non_inferior": false
+    }
+  }
+}

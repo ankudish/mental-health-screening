@@ -1,0 +1,119 @@
+{
+  "H1": {
+    "id": "H1",
+    "split": "test",
+    "criterion": "recall CI low >= 0.85 and FPR CI high < 0.15",
+    "recall": {
+      "value": 0.9709606986899564,
+      "ci95": [
+        0.9660634337526086,
+        0.9757274577051585
+      ]
+    },
+    "fpr": {
+      "value": 0.08240119313944817,
+      "ci95": [
+        0.07283917393839259,
+        0.09265787917963243
+      ]
+    },
+    "confirmed": true
+  },
+  "H2": {
+    "id": "H2",
+    "test": "Mann-Whitney U (one-sided)",
+    "U": 195985678.0,
+    "p_value": 0.0,
+    "effect_size_rank_biserial": 0.4659062873964315,
+    "median_disorder": 0.11764706,
+    "median_normal": 0.022474748,
+    "mean_disorder": 0.1132741818948605,
+    "mean_normal": 0.06226244247430489,
+    "confirmed": true
+  },
+  "H3": {
+    "id": "H3",
+    "test": "paired bootstrap (1000) on test",
+    "pr_auc_text_only": 0.9884992875500066,
+    "pr_auc_text_plus_features": 0.9889664750921626,
+    "delta_pr_auc": {
+      "diff": 0.0004671875421560223,
+      "ci95": [
+        -0.00024276092279647274,
+        0.0011152927928168882
+      ],
+      "p_value_one_sided": 0.105
+    },
+    "delta_roc_auc": {
+      "diff": 0.0010228712197440926,
+      "ci95": [
+        8.35822778067874e-05,
+        0.001899618228490024
+      ],
+      "p_value_one_sided": 0.015
+    },
+    "confirmed": false
+  },
+  "H4": {
+    "id": "H4",
+    "test": "McNemar (chi2, continuity correction)",
+    "linear": "logreg",
+    "nonlinear": "lightgbm",
+    "contingency[lin_ok/non_ok]": [
+      [
+        6725,
+        91
+      ],
+      [
+        183,
+        263
+      ]
+    ],
+    "statistic": 30.222627737226276,
+    "p_value": 3.8518918661718526e-08,
+    "errors_linear": 446,
+    "errors_nonlinear": 354,
+    "confirmed": true
+  },
+  "H5": {
+    "id": "H5",
+    "split": "external",
+    "criterion": "recall CI low >= 0.85 and FPR CI high < 0.15",
+    "recall": {
+      "value": 0.9811827956989247,
+      "ci95": [
+        0.9699860457578035,
+        0.9905020352781547
+      ]
+    },
+    "fpr": {
+      "value": 0.33064516129032256,
+      "ci95": [
+        0.2727272727272727,
+        0.39077000365363534
+      ]
+    },
+    "confirmed": false
+  },
+  "H6": {
+    "id": "H6",
+    "split": "external (50% calib / 50% eval)",
+    "criterion": "recall >= 0.85 and FPR < 0.15 on the evaluation half",
+    "threshold": 0.8824275845213002,
+    "recall": {
+      "value": 0.9164345403899722,
+      "ci95": [
+        0.8879168245547556,
+        0.9418374617712519
+      ]
+    },
+    "fpr": {
+      "value": 0.1092436974789916,
+      "ci95": [
+        0.056072897196261684,
+        0.16814366057398067
+      ]
+    },
+    "confirmed": true
+  }
+}
