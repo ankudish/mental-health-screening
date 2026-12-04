@@ -1,0 +1,77 @@
+{
+  "model_version": "1.0.0",
+  "created_at": "2026-12-04T19:49:41+00:00",
+  "task": "binary: mental-disorder signal (Anxiety/Depression/Suicidal) vs Normal; + 4-class condition head",
+  "algorithm": "lightgbm",
+  "best_params": {
+    "clf__reg_lambda": 0.0,
+    "clf__num_leaves": 31,
+    "clf__n_estimators": 400,
+    "clf__min_child_samples": 20,
+    "clf__learning_rate": 0.1,
+    "clf__colsample_bytree": 0.5
+  },
+  "threshold": 0.2693213567990929,
+  "threshold_rule": "max recall s.t. FPR<=0.10",
+  "metrics": {
+    "val": {
+      "roc_auc": 0.9870921184186994,
+      "pr_auc": 0.9917074887604165,
+      "recall": 0.9733508082131935,
+      "fpr": 0.09917971662938106,
+      "precision": 0.9436679373146971,
+      "f1": 0.9582795698924731,
+      "meets_requirements": true
+    },
+    "test": {
+      "roc_auc": 0.9887235052378951,
+      "pr_auc": 0.9934455718509584,
+      "recall": 0.9709606986899564,
+      "fpr": 0.08240119313944817,
+      "precision": 0.952656383890317,
+      "f1": 0.9617214532871973,
+      "meets_requirements": true
+    },
+    "external": {
+      "roc_auc": 0.9661268643773847,
+      "pr_auc": 0.9869524257314406,
+      "recall": 0.9811827956989247,
+      "fpr": 0.33064516129032256,
+      "precision": 0.8990147783251231,
+      "f1": 0.9383033419023136,
+      "meets_requirements": false
+    }
+  },
+  "external_recalibrated": {
+    "threshold": 0.8824275845213002,
+    "recall": 0.9164345403899722,
+    "fpr": 0.1092436974789916,
+    "meets_requirements": true
+  },
+  "note": "On a new target domain re-select the threshold on labelled target data (see external_recalibrated).",
+  "artifacts": {
+    "disorder_classifier.joblib": "ca75ccf0bf34aa961c228ec56c54fa98379d6ac0264c3316c023c210a07c6cf3",
+    "condition_classifier.joblib": "97e036e1d351984aa3f57bb24976a19dedb054576c0d99066e3ad6dc94829af7"
+  },
+  "runtime": {
+    "python": "3.12.12",
+    "scikit-learn": "1.5.2",
+    "lightgbm": "4.5.0",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "joblib": "1.4.2"
+  },
+  "training_data": {
+    "external": 992,
+    "test": 7262,
+    "train": 33880,
+    "val": 7260
+  },
+  "latency_ms": {
+    "n": 300,
+    "p50_ms": 12.35727850053081,
+    "p95_ms": 24.917473900677585,
+    "p99_ms": 40.01906465873607,
+    "max_ms": 149.55929099960485
+  }
+}

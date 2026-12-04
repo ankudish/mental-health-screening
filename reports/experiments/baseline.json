@@ -1,0 +1,281 @@
+{
+  "operating_point": {
+    "threshold": 0.392862503013456,
+    "val_recall": 0.945391000436872,
+    "val_fpr": 0.09955257270693513,
+    "rule": "max recall s.t. FPR<=0.10"
+  },
+  "val": {
+    "threshold": 0.392862503013456,
+    "roc_auc": 0.9777624497931128,
+    "pr_auc": 0.9859901897721883,
+    "recall": 0.945391000436872,
+    "fpr": 0.09955257270693513,
+    "specificity": 0.9004474272930649,
+    "precision": 0.9418933623503809,
+    "f1": 0.9436389403684727,
+    "tp": 4328,
+    "fp": 267,
+    "tn": 2415,
+    "fn": 250,
+    "meets_requirements": true,
+    "at_0.5": {
+      "threshold": 0.5,
+      "roc_auc": 0.9777624497931128,
+      "pr_auc": 0.9859901897721883,
+      "recall": 0.917649628658803,
+      "fpr": 0.06748695003728561,
+      "specificity": 0.9325130499627143,
+      "precision": 0.9586946599726153,
+      "f1": 0.9377232142857143,
+      "tp": 4201,
+      "fp": 181,
+      "tn": 2501,
+      "fn": 377,
+      "meets_requirements": true
+    },
+    "fpr_at_recall_0.85": 0.03169276659209545
+  },
+  "test": {
+    "threshold": 0.392862503013456,
+    "roc_auc": 0.9785525938734374,
+    "pr_auc": 0.9870947438381827,
+    "recall": 0.9438864628820961,
+    "fpr": 0.087248322147651,
+    "specificity": 0.912751677852349,
+    "precision": 0.9486504279131007,
+    "f1": 0.9462624493816351,
+    "tp": 4323,
+    "fp": 234,
+    "tn": 2448,
+    "fn": 257,
+    "meets_requirements": true,
+    "at_0.5": {
+      "threshold": 0.5,
+      "roc_auc": 0.9785525938734374,
+      "pr_auc": 0.9870947438381827,
+      "recall": 0.9200873362445415,
+      "fpr": 0.05779269202087994,
+      "specificity": 0.94220730797912,
+      "precision": 0.9645227740901808,
+      "f1": 0.9417812046038664,
+      "tp": 4214,
+      "fp": 155,
+      "tn": 2527,
+      "fn": 366,
+      "meets_requirements": true
+    },
+    "fpr_at_recall_0.85": 0.02796420581655481
+  },
+  "fit_seconds": 10.2,
+  "error_analysis_test": {
+    "by_class": {
+      "Anxiety": {
+        "n": 799.0,
+        "detected_as_disorder": 0.9149
+      },
+      "Depression": {
+        "n": 2139.0,
+        "detected_as_disorder": 0.9537
+      },
+      "Normal": {
+        "n": 2682.0,
+        "detected_as_disorder": 0.0872
+      },
+      "Suicidal": {
+        "n": 1642.0,
+        "detected_as_disorder": 0.9452
+      }
+    },
+    "by_length": {
+      "[0, 10)": {
+        "n": 1268.0,
+        "fn_rate": 0.3534,
+        "fp_rate": 0.0176
+      },
+      "[10, 30)": {
+        "n": 1623.0,
+        "fn_rate": 0.2408,
+        "fp_rate": 0.0453
+      },
+      "[100, 300)": {
+        "n": 1944.0,
+        "fn_rate": 0.0032,
+        "fp_rate": 0.5506
+      },
+      "[30, 100)": {
+        "n": 2278.0,
+        "fn_rate": 0.0403,
+        "fp_rate": 0.307
+      },
+      "[300, 10000)": {
+        "n": 149.0,
+        "fn_rate": 0.0073,
+        "fp_rate": 0.8333
+      }
+    },
+    "n_fn": 257,
+    "n_fp": 234,
+    "fn_examples": [
+      {
+        "label": "Depression",
+        "score": 0.009,
+        "text": "[ webshealth.com"
+      },
+      {
+        "label": "Depression",
+        "score": 0.017,
+        "text": "filler text filler tezt"
+      },
+      {
+        "label": "Depression",
+        "score": 0.018,
+        "text": "ahhh"
+      },
+      {
+        "label": "Depression",
+        "score": 0.026,
+        "text": "ughhh ughhh ugh ughhh ugh ugh ugh ugh ughhh ughhh"
+      },
+      {
+        "label": "Anxiety",
+        "score": 0.03,
+        "text": "vai exam eto kharap hoice"
+      }
+    ],
+    "fp_examples": [
+      {
+        "label": "Normal",
+        "score": 0.99,
+        "text": "big sad hello, i don't really post here on reddit but i don't have anyone to talk to since all my friends are busy and i shouldn't even bother them with bullsheights in the first place. i've been avoiding one thing that ..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.986,
+        "text": "why do i feel like everything i say is stupid i regret everything i say , and i feel like everything i say is dumb and doesn't make sense , i keep seeing myself as a toddler that doesent know shit i feel dumb , for doing..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.985,
+        "text": "i started freaking out, went to the hospital because i couldn't breath. occasionally i still feel anxiety when alone and bored at my house. my depression is now not a problem at all but the legacy it left is annoying. i ..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.985,
+        "text": "am i done with life at this point? i'm srsly asking that question... and no i'm not suicidal (i lowkey always am but i've got it under control) i've just put myself in a muddle by putting up each and everything i could f..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.983,
+        "text": "i wrote a poem recently and just wanted to share it with you all. i might delete it later! i wake up every morning and think about my day i need to let things go and make my way \"you seem stressed!\" said my therapist \"wh..."
+      }
+    ],
+    "fn_median_words": 21.0,
+    "all_median_words": 49.0
+  },
+  "error_analysis_test_at_0.5": {
+    "by_class": {
+      "Anxiety": {
+        "n": 799.0,
+        "detected_as_disorder": 0.8786
+      },
+      "Depression": {
+        "n": 2139.0,
+        "detected_as_disorder": 0.9303
+      },
+      "Normal": {
+        "n": 2682.0,
+        "detected_as_disorder": 0.0578
+      },
+      "Suicidal": {
+        "n": 1642.0,
+        "detected_as_disorder": 0.9269
+      }
+    },
+    "by_length": {
+      "[0, 10)": {
+        "n": 1268.0,
+        "fn_rate": 0.4511,
+        "fp_rate": 0.007
+      },
+      "[10, 30)": {
+        "n": 1623.0,
+        "fn_rate": 0.3333,
+        "fp_rate": 0.0236
+      },
+      "[100, 300)": {
+        "n": 1944.0,
+        "fn_rate": 0.0065,
+        "fp_rate": 0.4607
+      },
+      "[30, 100)": {
+        "n": 2278.0,
+        "fn_rate": 0.062,
+        "fp_rate": 0.2105
+      },
+      "[300, 10000)": {
+        "n": 149.0,
+        "fn_rate": 0.0073,
+        "fp_rate": 0.6667
+      }
+    },
+    "n_fn": 366,
+    "n_fp": 155,
+    "fn_examples": [
+      {
+        "label": "Depression",
+        "score": 0.009,
+        "text": "[ webshealth.com"
+      },
+      {
+        "label": "Depression",
+        "score": 0.017,
+        "text": "filler text filler tezt"
+      },
+      {
+        "label": "Depression",
+        "score": 0.018,
+        "text": "ahhh"
+      },
+      {
+        "label": "Depression",
+        "score": 0.026,
+        "text": "ughhh ughhh ugh ughhh ugh ugh ugh ugh ughhh ughhh"
+      },
+      {
+        "label": "Anxiety",
+        "score": 0.03,
+        "text": "vai exam eto kharap hoice"
+      }
+    ],
+    "fp_examples": [
+      {
+        "label": "Normal",
+        "score": 0.99,
+        "text": "big sad hello, i don't really post here on reddit but i don't have anyone to talk to since all my friends are busy and i shouldn't even bother them with bullsheights in the first place. i've been avoiding one thing that ..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.986,
+        "text": "why do i feel like everything i say is stupid i regret everything i say , and i feel like everything i say is dumb and doesn't make sense , i keep seeing myself as a toddler that doesent know shit i feel dumb , for doing..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.985,
+        "text": "i started freaking out, went to the hospital because i couldn't breath. occasionally i still feel anxiety when alone and bored at my house. my depression is now not a problem at all but the legacy it left is annoying. i ..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.985,
+        "text": "am i done with life at this point? i'm srsly asking that question... and no i'm not suicidal (i lowkey always am but i've got it under control) i've just put myself in a muddle by putting up each and everything i could f..."
+      },
+      {
+        "label": "Normal",
+        "score": 0.983,
+        "text": "i wrote a poem recently and just wanted to share it with you all. i might delete it later! i wake up every morning and think about my day i need to let things go and make my way \"you seem stressed!\" said my therapist \"wh..."
+      }
+    ],
+    "fn_median_words": 22.0,
+    "all_median_words": 49.0
+  }
+}
