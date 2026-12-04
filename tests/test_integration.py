@@ -101,6 +101,6 @@ def test_kafka_end_to_end(engine, kafka_available, predictor):
     c.commit(asynchronous=False)
     committed = c.committed([__import__("confluent_kafka").TopicPartition(mine[0].topic(), mine[0].partition())])
     c.close()
-    assert res["written"] == 5 and committed[0].offset > mine[0].offset
+    assert res["written"] == 5 and committed[0].offset > mine[0].offset()
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM ml.predictions WHERE consumer_id = 'it' AND entity_id >= 900000"))
