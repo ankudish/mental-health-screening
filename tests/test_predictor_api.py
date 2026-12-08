@@ -145,3 +145,99 @@ def test_api_key_required_when_configured(client, monkeypatch):
 def test_model_reload(client):
     r = client.post("/model/reload")
     assert r.status_code == 200 and r.json()["model_version"]
+
+
+# ---------- asynchronous channel: POST /anamnesis -> Kafka, GET /anamnesis/{key} ----------
+class _KafkaMsg:
+    def __init__(self, topic, offset):
+        self._t, self._o = topic, offset
+
+    def topic(self): return self._t
+    def partition(self): return 0
+    def offset(self): return self._o
+    def key(self): return b"k"
+
+
+class _FakeConfluent:
+    """Stands in for confluent_kafka.Producer: acks (or fails) every message on flush()."""
+
+    def __init__(self, error=None):
+        self.sent, self.pending, self.error = [], [], error
+
+    def produce(self, topic, key, value, on_delivery):
+        self.sent.append((topic, key, json.loads(value)))
+        self.pending.append((topic, on_delivery))
+
+    def poll(self, timeout=0):
+        return 0
+
+    def flush(self, timeout=None):
+        for topic, cb in self.pending:
+            cb(self.error, _KafkaMsg(topic, len(self.sent) - 1))
+        self.pending = []
+        return 0
+
+
+@pytest.fixture
+def kafka(client):
+    from api.main import state
+    from streaming.producer import AnamnesisProducer
+    fake, old = _FakeConfluent(), state.kafka
+    state.kafka = AnamnesisProducer(producer=fake)
+    yield fake
+    state.kafka = old
+
+
+def test_anamnesis_is_queued_to_kafka(client, kafka):
+    r = client.post("/anamnesis", json={"text": "I worry about everything and can't sleep", "patient_id": 7,
+                                        "source": "intake_form"})
+    assert r.status_code == 202
+    body = r.json()
+    assert body["status"] == "queued" and body["priority"] is False
+    assert body["topic"] == "anamnesis.incoming.standard" and body["message_key"] == "anamnesis.incoming.standard:0:0"
+    topic, key, msg = kafka.sent[0]
+    assert key == b"7" and msg["text"].startswith("I worry") and msg["source"] == "intake_form"
+    assert msg["message_id"] == body["message_id"]
+
+
+def test_anamnesis_with_suicidal_phrase_goes_to_priority_topic(client, kafka):
+    body = client.post("/anamnesis", json={"text": "I want to kill myself, there is no way out",
+                                           "patient_id": 8}).json()
+    assert body["priority"] is True and body["topic"] == "anamnesis.incoming.priority"
+
+
+def test_anamnesis_validation_and_kafka_failure(client, kafka):
+    assert client.post("/anamnesis", json={"text": "I feel sad"}).status_code == 422          # no patient_id
+    assert client.post("/anamnesis", json={"text": "!!! ???", "patient_id": 1}).status_code == 422
+    assert client.post("/anamnesis", json={"text": "I feel sad", "patient_id": 1,
+                                           "source": "bad source!"}).status_code == 422
+    kafka.error = "broker down"
+    r = client.post("/anamnesis", json={"text": "I feel sad", "patient_id": 1})
+    assert r.status_code == 503 and "broker down" in r.json()["detail"]
+
+
+def test_anamnesis_result_pending_and_done(client):
+    import datetime
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from api.main import state
+
+    rows = {}
+
+    class _Conn:
+        def execute(self, _sql, params):
+            return SimpleNamespace(first=lambda: rows.get(params["k"]))
+
+    @contextmanager
+    def connect():
+        yield _Conn()
+
+    old = state.writer
+    state.writer = SimpleNamespace(engine=SimpleNamespace(connect=connect))
+    try:
+        assert client.get("/anamnesis/anamnesis.incoming.standard:0:5").json()["status"] == "pending"
+        rows["anamnesis.incoming.standard:0:5"] = (0.93, 1, "Anxiety", "1.0.0", datetime.datetime(2026, 12, 8))
+        done = client.get("/anamnesis/anamnesis.incoming.standard:0:5").json()
+    finally:
+        state.writer = old
+    assert done["status"] == "done" and done["is_disorder"] is True and done["suspected_condition"] == "Anxiety"

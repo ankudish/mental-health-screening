@@ -19,7 +19,7 @@ import secrets
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
-from api.schemas import (BatchPredictRequest, BatchPredictResponse, HealthResponse, ModelInfo,
+from api.schemas import (AnamnesisAccepted, AnamnesisRequest, AnamnesisResult, BatchPredictRequest, BatchPredictResponse, HealthResponse, ModelInfo,
                          PredictRequest, PredictResponse, ReloadResponse)
 from src.config import get_settings
 from src.models.predictor import Predictor
@@ -39,6 +39,7 @@ class AppState:
     predictor: Predictor | None = None
     feature_client = None
     writer = None
+    kafka = None        # AnamnesisProducer, created on first POST /anamnesis
 
 
 state = AppState()
@@ -165,6 +166,54 @@ def reload_model():
         raise HTTPException(500, f"reload failed, previous model kept: {exc}") from exc
     state.predictor = new
     return ReloadResponse(previous_version=previous, model_version=new.version, threshold=new.threshold)
+
+
+def _get_kafka():
+    if state.kafka is None:
+        try:
+            from streaming.producer import AnamnesisProducer
+            state.kafka = AnamnesisProducer()
+        except Exception as exc:
+            raise HTTPException(503, f"Kafka is not available: {exc}") from exc
+    return state.kafka
+
+
+@app.post("/anamnesis", response_model=AnamnesisAccepted, status_code=202, dependencies=[Depends(require_api_key)])
+def submit_anamnesis(req: AnamnesisRequest):
+    """Asynchronous channel: put a new anamnesis into Kafka and return immediately (HTTP 202).
+    Texts with suicidal key phrases are routed to the priority topic. A consumer scores the text and
+    writes the result (without the text, patient id pseudonymised) to ml.predictions - this is the
+    specialist's work queue. Poll the result with GET /anamnesis/{message_key}."""
+    from streaming.common import make_message
+    msg = make_message(req.patient_id, req.text, source=req.source)
+    try:
+        ack = _get_kafka().send_and_wait(msg)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(503, f"could not enqueue the message: {exc}") from exc
+    key = f"{ack['topic']}:{ack['partition']}:{ack['offset']}"
+    return AnamnesisAccepted(message_id=msg["message_id"], message_key=key, topic=ack["topic"],
+                             priority=ack["topic"] == get_settings().topic_priority)
+
+
+@app.get("/anamnesis/{message_key}", response_model=AnamnesisResult, dependencies=[Depends(require_api_key)])
+def anamnesis_result(message_key: str):
+    """Result of an asynchronously scored anamnesis: 'pending' until a consumer has processed it."""
+    if state.writer is None:
+        raise HTTPException(503, "prediction store is not available")
+    from sqlalchemy import text as sql
+    try:
+        with state.writer.engine.connect() as conn:
+            row = conn.execute(sql("""SELECT disorder_proba, is_disorder_pred, predicted_label, model_version, created_at
+                                      FROM ml.predictions WHERE message_key = :k"""), {"k": message_key}).first()
+    except Exception as exc:
+        raise HTTPException(503, f"prediction store error: {exc}") from exc
+    if row is None:
+        return AnamnesisResult(status="pending", message_key=message_key)
+    return AnamnesisResult(status="done", message_key=message_key, disorder_probability=round(float(row[0]), 4),
+                           is_disorder=bool(row[1]), suspected_condition=row[2], model_version=row[3],
+                           processed_at=row[4].isoformat())
 
 
 @app.get("/features/{entity_id}", dependencies=[Depends(require_api_key)])

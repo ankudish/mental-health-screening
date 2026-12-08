@@ -77,6 +77,26 @@ class AnamnesisProducer:
         self.producer.poll(0)
         return topic
 
+    def send_and_wait(self, msg: dict, timeout: float = 10.0) -> dict:
+        """Send one message and block until the broker acknowledges it (used by POST /anamnesis).
+        Returns topic / partition / offset; raises if Kafka did not confirm the write."""
+        topic = route_topic(msg["text"], self.settings)
+        result: dict = {}
+
+        def on_delivery(err, m):
+            self.stats.callback(err, m)
+            result["err"] = err
+            if err is None:
+                result.update(topic=m.topic(), partition=m.partition(), offset=m.offset())
+
+        self.producer.produce(topic, key=str(msg["entity_id"]).encode(), value=encode(msg), on_delivery=on_delivery)
+        self.producer.flush(timeout)
+        if "err" not in result:
+            raise TimeoutError(f"Kafka did not acknowledge the message within {timeout} s")
+        if result["err"] is not None:
+            raise RuntimeError(f"Kafka delivery failed: {result['err']}")
+        return {k: result[k] for k in ("topic", "partition", "offset")}
+
     def flush(self, timeout: float = 30) -> int:
         return self.producer.flush(timeout)
 

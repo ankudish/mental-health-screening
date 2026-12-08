@@ -26,6 +26,37 @@ class PredictRequest(BaseModel):
         return v
 
 
+class AnamnesisRequest(BaseModel):
+    """New anamnesis text for asynchronous scoring through Kafka (intake forms, chat, EHR exports)."""
+    model_config = ConfigDict(json_schema_extra={"example": {
+        "text": "Lately I wake up at 4 am and can't stop worrying about everything.", "patient_id": 12345,
+        "source": "intake_form"}})
+
+    text: str = Field(..., min_length=3, max_length=MAX_TEXT_CHARS, description="Anamnesis / patient statement")
+    patient_id: int = Field(..., ge=0, description="Patient id in the source system (pseudonymised before storage)")
+    source: str = Field("api", max_length=50, pattern=r"^[a-z0-9_:-]+$", description="Channel: intake_form, chat, ehr ...")
+
+    _not_blank = field_validator("text")(PredictRequest.not_blank.__func__)
+
+
+class AnamnesisAccepted(BaseModel):
+    status: Literal["queued"] = "queued"
+    message_id: str
+    message_key: str = Field(..., description="topic:partition:offset - use it in GET /anamnesis/{message_key}")
+    topic: str
+    priority: bool
+
+
+class AnamnesisResult(BaseModel):
+    status: Literal["pending", "done"]
+    message_key: str
+    disorder_probability: float | None = None
+    is_disorder: bool | None = None
+    suspected_condition: str | None = None
+    model_version: str | None = None
+    processed_at: str | None = None
+
+
 class BatchPredictRequest(BaseModel):
     items: list[PredictRequest] = Field(..., min_length=1, max_length=100)
 
