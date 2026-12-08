@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from docs.build_report import (AB_SS, NAMES, RC, drift, pv, ab, base, card, cl, cmp_, cond, cov, etl, f, fin, hyp, img_tag,  # noqa: E402
-                               lat, pct, sel, stream, tun)
+                               lat, latx, pct, sel, stream, tun)
 from docs.pdf import html_to_pdf  # noqa: E402
 
 T, X = fin["test"], fin["external"]
@@ -34,16 +34,10 @@ slides = []
 add = lambda t, b: slides.append(slide(t, b, len(slides) + 2))  # noqa: E731
 
 title = f"""<section class="title"><div>
-<div class="tag">Итоговая аттестация · «Инженер-архитектор в сфере ИИ» · Вариант Г</div>
-<h1>Скрининг ментального здоровья<br>по тексту анамнеза</h1>
-<p class="lead">Сквозная ML-система: от слоёв данных и Feature Store до REST API, Kafka и мониторинга</p>
-<div class="kpis">
- <div><b>{f(T['recall'])}</b>Recall test<br><small>цель ≥ 0.85</small></div>
- <div><b>{f(T['fpr'])}</b>FPR test<br><small>цель &lt; 0.15</small></div>
- <div><b>{f(T['roc_auc'])}</b>ROC-AUC test</div>
- <div><b>{f(lat['p95_ms'], 1)} мс</b>p95 латентности<br><small>цель &lt; 300 мс</small></div>
-</div>
-<p class="author">Автор: ______________________ · декабрь 2026</p></div></section>"""
+<div class="tag">Итоговая аттестация · «Инженер-архитектор в сфере ИИ»</div>
+<h1>Система оценки наличия расстройств<br>по анамнезу</h1>
+<p class="lead">Здравоохранение</p>
+<p class="author">Ирина Анкудинова</p></div></section>"""
 
 add("Бизнес-задача и требования", f"""
 <div class="cols"><div>
@@ -54,9 +48,22 @@ add("Бизнес-задача и требования", f"""
 </div><div>
 {tbl(["Требование", "Цель", "Почему"], [["Recall", "≥ 0.85", "пропуск расстройства — самая дорогая ошибка"],
      ["FPR", "&lt; 0.15", "ложные тревоги перегружают врачей"], ["Латентность", "&lt; 300 мс", "работа в реальном времени"],
-     ["Режим", "API + поток", "анкеты, чат, EHR"], ["Бизнес-KPI", "precision ≥ 0.8;<br>время до очереди &lt; 1 мин", "A/B-тест"]])}
-<p class="small">Порог подбирается на val: максимальный Recall при FPR ≤ 0.10 — запас 0.05 до лимита.</p>
+     ["Режим работы", "Real Time", "API + поток Kafka"]])}
+<p class="small">Дополнительно (наши): ROC-AUC, PR-AUC, FPR при Recall = 0.85; бизнес-KPI в A/B — precision подтверждения ≥ 0.8, время до очереди &lt; 1 мин, нагрузка −50 %.
+Порог подбирается на val: максимальный Recall при FPR ≤ 0.10 — запас 0.05 до лимита.</p>
+<p class="small"><b>Система не ставит диагноз</b> — это инструмент поддержки решений специалиста.</p>
 </div></div>""")
+
+add("Проектные требования и их реализация", f"""
+{tbl(["Требование", "Реализация"], [
+    ["Объяснение результатов (FR-08)", "топ-5 признаков с вкладом (TreeSHAP) в каждом ответе API"],
+    ["Защита персональных и медицинских данных", "ключ <code>X-API-Key</code>; текст не хранится; псевдонимизация ID (HMAC-SHA256); всё внутри контура, без внешних сервисов"],
+    ["Повторное обучение (FR-10)", "ETL → обучение → реестр <code>ml.model_registry</code> → <code>POST /model/reload</code> без перезапуска"],
+    ["Сохранение результатов с разрешения (FR-09)", "запись в <code>ml.predictions</code> только при <code>consent_to_store = true</code>"],
+    ["Интеграция с ИС здравоохранения", "REST API (OpenAPI) и Kafka-топики; Docker Compose"],
+    ["Производительность", f"p95 = {f(latx['p95_ms'], 1)} мс вместе с объяснением (лимит 300 мс)"],
+])}
+<p class="small">Ограничения: англоязычные посты соцсетей вместо клинических анамнезов, шумная разметка, только 3 состояния, синтетические временные метки.</p>""")
 
 add("Архитектура решения", img_tag(ROOT / "docs" / "architecture.png", "max-height:150mm"))
 

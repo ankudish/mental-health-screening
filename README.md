@@ -1,9 +1,12 @@
-# Mental Health Screening — ML-система (Итоговая аттестация, вариант Г)
+# Система оценки наличия расстройств по анамнезу (здравоохранение, вариант Г)
 
 Система находит признаки ментальных расстройств (тревожность, депрессия, суицидальные мысли) в текстах анамнеза.
 Она покрывает весь цикл: сбор требований → слои данных в PostgreSQL → Feature Store (PostgreSQL + Redis) → обучение и подбор моделей → REST API → потоковая обработка в Kafka → мониторинг → Docker Compose.
 
-**Бизнес-требования:** Recall ≥ 0.85 · FPR < 0.15 · работа в реальном времени · инференс < 300 мс.
+**Бизнес-требования:** Recall ≥ 0.85 · FPR < 0.15 · режим Real Time · инференс < 300 мс.
+**Проектные требования:** объяснение предсказаний, защита данных, повторное обучение, хранение результатов только с разрешения, интеграция с ИС здравоохранения. Полностью — в разделе 3 [отчёта](docs/report.pdf).
+
+Система не ставит диагноз: это инструмент поддержки решений специалиста.
 
 ## Результаты
 
@@ -13,7 +16,7 @@
 | external (независимый, 992), порог из val | 0.9661 | 0.981 | 0.331 | ❌ сдвиг домена |
 | external после перекалибровки порога (50/50) | — | 0.916 | 0.109 | ✅ |
 
-Финальная модель — **LightGBM** (TF-IDF 1–2-граммы + 13 психолингвистических и лексиконных признаков). Латентность p50 / p95 — 12.4 / 24.9 мс.
+Финальная модель — **LightGBM** (TF-IDF 1–2-граммы + 13 психолингвистических и лексиконных признаков). Латентность p50 / p95 — 12.4 / 24.9 мс, вместе с объяснением (TreeSHAP) — 39.5 / 47.6 мс.
 
 | Модель (после подбора) | CV ROC-AUC | val ROC-AUC | val FPR при Recall = 0.85 |
 |---|---|---|---|
@@ -65,7 +68,7 @@
 ├── deployment/         Dockerfile, Prometheus, alert rules
 ├── models/             артефакты модели + model_card.json (версии, sha256, метрики)
 ├── reports/            JSON с результатами ETL, EDA, экспериментов, гипотез и A/B
-└── docs/               architecture.png, requirements.md, experiment_plan.md, report.pdf, presentation.pdf
+└── docs/               architecture.png, experiment_plan.md, report.pdf, presentation.pdf
 ```
 
 ## Быстрый старт
@@ -84,8 +87,14 @@ docker compose --profile jobs run drift-monitor        # отчёт о дрей�
 Документация API (Swagger): http://localhost:8000/docs
 
 ```bash
-curl -s -X POST localhost:8000/predict -H 'Content-Type: application/json' -d '{"text": "I cannot sleep, I feel empty and hopeless", "patient_id": 42}'
+curl -s -X POST localhost:8000/predict -H 'Content-Type: application/json' -H "X-API-Key: $API_KEY" \
+  -d '{"text": "I cannot sleep, I feel empty and hopeless", "patient_id": 42, "consent_to_store": false}'
 ```
+
+* Если в `.env` задан `API_KEY`, все эндпоинты, кроме `/health` и `/metrics`, требуют заголовок `X-API-Key`.
+* В ответе есть `explanation`: топ-5 признаков с вкладом в решение.
+* Текст не сохраняется. Результат пишется в `ml.predictions` только при `consent_to_store: true`, а `patient_id` заменяется псевдонимом (HMAC-SHA256 с `PSEUDONYM_SALT`).
+* После переобучения (`python -m src.models.train --stage final` регистрирует версию в `ml.model_registry`) новая модель подхватывается без перезапуска: `POST /model/reload`.
 
 ### 2. Локальная разработка
 
@@ -97,7 +106,7 @@ python -m src.features.lexicon          # (необязательно) зано�
 python -m src.etl_pipeline              # слои данных + Feature Store
 python -m src.data.eda                  # EDA: графики в docs/figures, сводка в reports/eda_summary.json
 python -m src.models.train --stage all  # baseline -> сравнение -> подбор (~40 мин) -> финальная модель
-python -m src.experiments.hypotheses    # проверка гипотез H1-H5
+python -m src.experiments.hypotheses    # проверка гипотез H1-H6
 python -m src.experiments.ab_test       # размер выборки и офлайн-симуляция A/B
 uvicorn api.main:app --reload           # API
 python -m streaming.consumer & python -m streaming.producer --split external --limit 500
@@ -114,10 +123,9 @@ pytest -m "not integration"             # только unit
 
 ## Документация
 
-* [docs/requirements.md](docs/requirements.md): бизнес-задача, метрики, функциональные и нефункциональные требования (1.1)
 * [docs/architecture.png](docs/architecture.png): архитектурная диаграмма (1.2)
 * [docs/experiment_plan.md](docs/experiment_plan.md): гипотезы и дизайн A/B-теста (1.3)
-* [docs/report.pdf](docs/report.pdf): отчёт · [docs/presentation.pdf](docs/presentation.pdf): презентация
+* [docs/report.pdf](docs/report.pdf): отчёт (требования, ограничения и допущения — раздел 3) · [docs/presentation.pdf](docs/presentation.pdf): презентация
 * [models/model_card.json](models/model_card.json): версия модели, гиперпараметры, метрики, sha256, версии библиотек
 
 ## Важно
