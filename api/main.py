@@ -14,8 +14,6 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
-import hashlib
-import hmac
 import secrets
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
@@ -25,6 +23,7 @@ from api.schemas import (BatchPredictRequest, BatchPredictResponse, HealthRespon
                          PredictRequest, PredictResponse, ReloadResponse)
 from src.config import get_settings
 from src.models.predictor import Predictor
+from src.monitoring.prediction_store import pseudonymize  # noqa: F401  (re-exported for tests)
 
 log = logging.getLogger("api")
 
@@ -88,15 +87,6 @@ def require_api_key(x_api_key: str | None = Header(None)) -> None:
     expected = os.getenv("API_KEY")
     if expected and not (x_api_key and secrets.compare_digest(x_api_key, expected)):
         raise HTTPException(401, "invalid or missing X-API-Key")
-
-
-def pseudonymize(patient_id: int | None) -> int | None:
-    """Irreversible pseudonym of a patient id (63-bit HMAC-SHA256) - the real id never reaches the DB."""
-    if patient_id is None:
-        return None
-    salt = os.getenv("PSEUDONYM_SALT", "change-me").encode()
-    digest = hmac.new(salt, str(patient_id).encode(), hashlib.sha256).digest()
-    return int.from_bytes(digest[:8], "big") & 0x7FFF_FFFF_FFFF_FFFF
 
 
 def _get_predictor() -> Predictor:

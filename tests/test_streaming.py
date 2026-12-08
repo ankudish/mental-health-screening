@@ -63,7 +63,8 @@ def test_process_batch_writes_and_dead_letters():
                         dlq_send=lambda m, r: dlq.append(r))
     assert res == {"written": 1, "dead_lettered": 2}
     assert writer.rows[0]["message_key"] == "anamnesis.incoming.standard:0:3"
-    assert writer.rows[0]["entity_id"] == 7 and len(dlq) == 2
+    from src.monitoring.prediction_store import pseudonymize
+    assert writer.rows[0]["entity_id"] == pseudonymize(7) != 7 and len(dlq) == 2  # real id never stored
 
 
 def test_process_batch_propagates_db_failure():

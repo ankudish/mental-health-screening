@@ -21,6 +21,7 @@ import socket
 import time
 
 from src.config import get_settings
+from src.monitoring.prediction_store import pseudonymize
 from streaming.common import DLQ_TOPIC, decode
 
 log = logging.getLogger("consumer")
@@ -55,7 +56,7 @@ def process_batch(messages, predictor, writer, consumer_id: str, dlq_send=None) 
             continue
         rows.append({
             "message_key": f"{m.topic()}:{m.partition()}:{m.offset()}",
-            "entity_id": int(payload["entity_id"]) if str(payload.get("entity_id", "")).isdigit() else None,
+            "entity_id": pseudonymize(payload.get("entity_id")),  # never store the real patient id
             "source": "kafka", "model_version": pred.model_version,
             "disorder_proba": pred.disorder_probability, "is_disorder_pred": int(pred.is_disorder),
             "predicted_label": pred.suspected_condition, "true_label": payload.get("true_label"),

@@ -1,7 +1,10 @@
 """Writes predictions to ml.predictions (shared by API and Kafka consumer)."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import os
 from typing import Iterable, Mapping
 
 from sqlalchemy import text
@@ -19,6 +22,16 @@ INSERT_SQL = text("""
 _DEFAULTS = {"message_key": None, "entity_id": None, "true_label": None, "kafka_topic": None,
              "kafka_partition": None, "kafka_offset": None, "consumer_id": None, "features": None,
              "predicted_label": None, "latency_ms": None}
+
+
+def pseudonymize(patient_id: int | str | None) -> int | None:
+    """Irreversible pseudonym of a patient id (63-bit HMAC-SHA256 with PSEUDONYM_SALT).
+    Used by both the API and the Kafka consumer, so the real id never reaches the DB."""
+    if patient_id is None or str(patient_id).strip() == "":
+        return None
+    salt = os.getenv("PSEUDONYM_SALT", "change-me").encode()
+    digest = hmac.new(salt, str(patient_id).strip().encode(), hashlib.sha256).digest()
+    return int.from_bytes(digest[:8], "big") & 0x7FFF_FFFF_FFFF_FFFF
 
 
 class PredictionWriter:
