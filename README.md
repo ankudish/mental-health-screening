@@ -36,7 +36,8 @@
 
 | Слой | Технологии | Где в коде |
 |---|---|---|
-| Источники | Kaggle CSV, Wikipedia (веб-скрейпинг), поток текстов | `data/raw`, `src/features/lexicon.py` |
+| Источники | Kaggle CSV (обучение); новые запросы из МИС, анкет и чата (JSON) | `data/raw`, `api/`, `streaming/` |
+| Обогащение | лексикон состояний (веб-скрейпинг Wikipedia, офлайн) | `src/features/lexicon.py` |
 | Слои данных | PostgreSQL 16: `raw` → `cleaned` → `enriched` → `features` | `sql/schema.sql`, `sql/layers.sql`, `src/etl_pipeline.py` |
 | Feature Store | offline: PostgreSQL (backfill, point-in-time); online: Redis; Python API | `src/feature_store/`, `sql/layers.sql` |
 | ML | scikit-learn, LightGBM: LogReg / Linear SVM / LightGBM / MLP, RandomizedSearchCV | `src/models/`, `notebooks/02-04` |

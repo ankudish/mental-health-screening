@@ -173,10 +173,10 @@ add("Развёртывание: API, Kafka, мониторинг", f"""<div cla
 <h3>FastAPI</h3><ul><li><code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/health</code>, <code>/metrics</code></li>
 <li>Pydantic-валидация, дисклеймер, уровень риска, журнал предсказаний в <code>ml.predictions</code></li></ul>
 <h3>Kafka (KRaft)</h3><ul><li>Producer: маршрутизация priority / standard, key = entity_id, idempotence, retries, async</li>
-<li>Consumer group ×2: ручной commit <b>после</b> транзакции в PostgreSQL, rewind при сбое, DLQ, идемпотентный sink</li>{stream_li}</ul>
+<li>Одна consumer group из 2 экземпляров: ручной commit <b>после</b> транзакции в PostgreSQL, rewind при сбое, DLQ, идемпотентный sink</li>{stream_li}</ul>
 </div><div><h3>Мониторинг</h3><ul><li>Prometheus: латентность, RPS, 5xx, доля положительных, распределение вероятностей</li>
 <li>Alert rules: p95 &gt; 300 мс, сдвиг доли положительных, ошибки &gt; 1 %</li><li>PSI-дрейф признаков → <code>monitoring.drift_reports</code></li></ul>
-<h3>Docker Compose и качество</h3><ul><li>postgres, redis, kafka, api, consumer ×2, prometheus + jobs: etl / producer / drift-monitor</li>
+<h3>Docker Compose и качество</h3><ul><li>postgres, redis, kafka, api, consumer (2 экземпляра), prometheus + jobs: etl / producer / drift-monitor</li>
 <li>{('Тесты: ' + str(cov['tests']) + ' unit + integration, покрытие ' + str(cov['total']) + ' %') if cov else 'Unit- и интеграционные тесты'}</li>
 <li>README, docs, отдельные коммиты Git под каждую задачу</li></ul></div></div>""")
 

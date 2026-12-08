@@ -277,17 +277,17 @@ def build_html() -> str:
 <h2>4. Архитектура</h2>
 {img("/" + str(ROOT / "docs" / "architecture.png"), "100%", "Рис. 1. Архитектура системы: источники → обработка → хранилища → ML → сервинг → мониторинг")}
 {table(["Компонент", "Технология", "Назначение"], [
-    ["Источники", "CSV (Kaggle), Wikipedia, поток анкет и чата", "исходные тексты; лексикон состояний (веб-скрейпинг, requests + BeautifulSoup)"],
-    ["ETL", "Python, pandas, SQLAlchemy", "загрузка в raw, очистка, дедупликация, удаление утечки, расчёт признаков (<code>src/etl_pipeline.py</code>)"],
+    ["Источники", "CSV (Kaggle); новые запросы из МИС, анкет и чата", "размеченные тексты для обучения; новые тексты анамнеза (JSON) для оценки"],
+    ["ETL", "Python, pandas, SQLAlchemy", "загрузка в raw, очистка, дедупликация, удаление утечки, признаки и лексикон (<code>src/etl_pipeline.py</code>)"],
     ["Хранилище слоёв", "PostgreSQL 16", "схемы <code>raw</code>, <code>cleaned</code>, <code>enriched</code>, <code>features</code>; SQL-функция сплита"],
     ["Feature Store", "PostgreSQL (offline) + Redis (online)", "10 признаков; backfill по месяцам; point-in-time; материализация; Python-клиент с fallback"],
     ["Обучение и оценка", "scikit-learn 1.5, LightGBM 4.5", "4 алгоритма, RandomizedSearchCV, порог на val, bootstrap-ДИ, гипотезы, A/B"],
     ["Артефакты", "joblib + model_card.json", "версия, гиперпараметры, метрики, sha256, версии библиотек"],
     ["Сервинг", "FastAPI + pydantic, uvicorn (2 воркера)", "REST API с валидацией, ключом доступа и объяснением; журнал предсказаний в <code>ml.predictions</code> (только с согласия, без текста)"],
     ["Реестр моделей", "PostgreSQL <code>ml.model_registry</code>", "версии моделей (версия + sha256), активная версия; горячая замена через <code>POST /model/reload</code>"],
-    ["Стриминг", "Kafka 3.8 (KRaft), confluent-kafka", "идемпотентный producer с маршрутизацией; consumer group ×2 с ручным commit; DLQ"],
+    ["Стриминг", "Kafka 3.8 (KRaft), confluent-kafka", "идемпотентный producer с маршрутизацией; одна consumer group из 2 экземпляров с ручным commit; DLQ"],
     ["Мониторинг", "Prometheus + alert rules; PSI", "латентность, ошибки, доля положительных, распределение вероятностей; дрейф признаков"],
-    ["Развёртывание", "Docker, Docker Compose", "postgres, redis, kafka, api, consumer ×2, prometheus; job-профиль: etl, producer, drift-monitor"],
+    ["Развёртывание", "Docker, Docker Compose", "postgres, redis, kafka, api, consumer (2 экземпляра), prometheus; job-профиль: etl, producer, drift-monitor"],
 ])}
 
 <h2>5. Анализ данных</h2>
