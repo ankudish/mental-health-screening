@@ -10,10 +10,13 @@ MAX_TEXT_CHARS = 20_000
 
 class PredictRequest(BaseModel):
     model_config = ConfigDict(json_schema_extra={"example": {
-        "text": "I can't sleep, I feel empty and nothing makes sense anymore.", "patient_id": 12345}})
+        "text": "I can't sleep, I feel empty and nothing makes sense anymore.", "patient_id": 12345,
+        "consent_to_store": False}})
 
     text: str = Field(..., min_length=3, max_length=MAX_TEXT_CHARS, description="Anamnesis / patient statement")
     patient_id: int | None = Field(None, ge=0, description="Optional entity id (feature store key)")
+    consent_to_store: bool = Field(False, description="Store the (pseudonymised, text-free) result for later "
+                                                      "analysis. Without consent nothing is persisted.")
 
     @field_validator("text")
     @classmethod
@@ -37,6 +40,9 @@ class PredictResponse(BaseModel):
     threshold: float
     latency_ms: float
     features: dict[str, float]
+    explanation: list[dict] = Field(default_factory=list,
+                                    description="Top features that drove this prediction (TreeSHAP, log-odds)")
+    stored: bool = False
     disclaimer: str = "Screening support tool, not a medical diagnosis. Positive results require clinician review."
 
 
@@ -50,6 +56,12 @@ class HealthResponse(BaseModel):
     model_loaded: bool
     model_version: str | None
     redis: bool
+
+
+class ReloadResponse(BaseModel):
+    previous_version: str | None
+    model_version: str
+    threshold: float
 
 
 class ModelInfo(BaseModel):

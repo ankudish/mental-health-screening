@@ -39,6 +39,7 @@ class Prediction:
     threshold: float
     latency_ms: float
     features: dict[str, float]
+    explanation: list[dict]
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()
@@ -54,6 +55,11 @@ class Predictor:
         self.condition = condition_bundle
         self.card = card or {}
         self.lexicon = load_lexicon()
+        try:
+            names = self.pipeline.named_steps["features"].get_feature_names_out()
+            self.feature_names = [n.split("__", 1)[1] if "__" in n else n for n in names]
+        except Exception:  # pragma: no cover
+            self.feature_names = None
 
     # ---------------- loading ----------------
     @classmethod
@@ -90,7 +96,29 @@ class Predictor:
         frame = pd.DataFrame([{"text_clean": clean, **num}])
         return frame, num
 
-    def predict(self, text: str) -> Prediction:
+    def explain(self, frame: pd.DataFrame, top_k: int = 5) -> list[dict]:
+        """Per-prediction explanation: the features that pushed the score most.
+
+        LightGBM: exact TreeSHAP contributions (pred_contrib, log-odds units);
+        linear models: coefficient x feature value."""
+        if self.feature_names is None or "features" not in self.pipeline.named_steps:
+            return []
+        xt = self.pipeline.named_steps["features"].transform(frame)
+        clf = self.pipeline.steps[-1][1]
+        if hasattr(clf, "booster_"):
+            raw = clf.predict(xt, pred_contrib=True)
+            raw = raw.toarray() if hasattr(raw, "toarray") else np.asarray(raw)
+            contrib = raw[0, :-1]
+        elif hasattr(clf, "coef_"):
+            contrib = np.asarray(xt.multiply(clf.coef_[0]).todense()).ravel() if hasattr(xt, "multiply") \
+                else (xt * clf.coef_[0]).ravel()
+        else:  # pragma: no cover
+            return []
+        idx = np.argsort(-np.abs(contrib))[:top_k]
+        return [{"feature": self.feature_names[i], "contribution": round(float(contrib[i]), 4),
+                 "direction": "disorder" if contrib[i] > 0 else "normal"} for i in idx if contrib[i] != 0]
+
+    def predict(self, text: str, explain: bool = True) -> Prediction:
         t0 = time.perf_counter()
         frame, num = self.build_frame(text)
         if not is_informative(frame.at[0, "text_clean"]):
@@ -107,8 +135,9 @@ class Predictor:
                 suspected = max(disorders, key=disorders.get)
         is_dis = prob >= self.threshold
         risk = "high" if (suspected == "Suicidal" or prob >= 0.9) and is_dis else ("medium" if is_dis else "low")
+        explanation = self.explain(frame) if explain else []
         return Prediction(
             disorder_probability=round(prob, 4), is_disorder=bool(is_dis), risk_level=risk,
             suspected_condition=suspected, condition_probabilities=cond_probs, model_version=self.version,
             threshold=round(self.threshold, 4), latency_ms=round((time.perf_counter() - t0) * 1000, 2),
-            features={k: round(v, 4) for k, v in num.items()})
+            features={k: round(v, 4) for k, v in num.items()}, explanation=explanation)

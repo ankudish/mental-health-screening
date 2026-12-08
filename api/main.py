@@ -1,7 +1,11 @@
 """REST API for the mental-health screening model (FastAPI).
 
 Endpoints: GET /health, GET /model/info, POST /predict, POST /predict/batch,
-           GET /features/{entity_id} (online feature store), GET /metrics (Prometheus)."""
+           GET /features/{entity_id} (online feature store), POST /model/reload, GET /metrics (Prometheus).
+
+Data protection: if API_KEY is set, every data endpoint requires the X-API-Key header; texts are never
+stored; results are persisted only with consent_to_store=true and patient ids are pseudonymised
+(HMAC-SHA256 with PSEUDONYM_SALT) before they reach the database."""
 from __future__ import annotations
 
 import logging
@@ -10,11 +14,15 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+import hashlib
+import hmac
+import secrets
+
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 from api.schemas import (BatchPredictRequest, BatchPredictResponse, HealthResponse, ModelInfo,
-                         PredictRequest, PredictResponse)
+                         PredictRequest, PredictResponse, ReloadResponse)
 from src.config import get_settings
 from src.models.predictor import Predictor
 
@@ -75,6 +83,22 @@ async def metrics_middleware(request: Request, call_next):
     return response
 
 
+def require_api_key(x_api_key: str | None = Header(None)) -> None:
+    """Access control: enabled when the API_KEY environment variable is set."""
+    expected = os.getenv("API_KEY")
+    if expected and not (x_api_key and secrets.compare_digest(x_api_key, expected)):
+        raise HTTPException(401, "invalid or missing X-API-Key")
+
+
+def pseudonymize(patient_id: int | None) -> int | None:
+    """Irreversible pseudonym of a patient id (63-bit HMAC-SHA256) - the real id never reaches the DB."""
+    if patient_id is None:
+        return None
+    salt = os.getenv("PSEUDONYM_SALT", "change-me").encode()
+    digest = hmac.new(salt, str(patient_id).encode(), hashlib.sha256).digest()
+    return int.from_bytes(digest[:8], "big") & 0x7FFF_FFFF_FFFF_FFFF
+
+
 def _get_predictor() -> Predictor:
     if state.predictor is None:
         raise HTTPException(503, "model is not loaded")
@@ -90,18 +114,21 @@ def _log_prediction(rows: list[dict]) -> None:
         log.warning("could not log predictions: %s", exc)
 
 
-def _predict_one(req: PredictRequest) -> tuple[PredictResponse, dict]:
+def _predict_one(req: PredictRequest) -> tuple[PredictResponse, dict | None]:
     try:
         pred = _get_predictor().predict(req.text)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     PREDICTIONS.labels(str(pred.is_disorder).lower(), pred.suspected_condition).inc()
     PROBA.observe(pred.disorder_probability)
-    row = {"message_key": f"api:{uuid.uuid4()}", "entity_id": req.patient_id, "source": "api",
-           "model_version": pred.model_version, "disorder_proba": pred.disorder_probability,
-           "is_disorder_pred": int(pred.is_disorder), "predicted_label": pred.suspected_condition,
-           "latency_ms": pred.latency_ms, "features": pred.features}
-    return PredictResponse(**pred.to_dict()), row
+    store = req.consent_to_store and state.writer is not None
+    row = None
+    if store:  # only with consent; the text itself is never stored
+        row = {"message_key": f"api:{uuid.uuid4()}", "entity_id": pseudonymize(req.patient_id), "source": "api",
+               "model_version": pred.model_version, "disorder_proba": pred.disorder_probability,
+               "is_disorder_pred": int(pred.is_disorder), "predicted_label": pred.suspected_condition,
+               "latency_ms": pred.latency_ms, "features": pred.features}
+    return PredictResponse(**pred.to_dict(), stored=store), row
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -112,30 +139,45 @@ def health():
                           model_version=state.predictor.version if loaded else None, redis=redis_ok)
 
 
-@app.get("/model/info", response_model=ModelInfo)
+@app.get("/model/info", response_model=ModelInfo, dependencies=[Depends(require_api_key)])
 def model_info():
     p = _get_predictor()
     return ModelInfo(model_version=p.version, algorithm=p.bundle.get("algorithm", "unknown"),
                      threshold=p.threshold, metrics=p.card.get("metrics", {}), latency_ms=p.card.get("latency_ms"))
 
 
-@app.post("/predict", response_model=PredictResponse)
+@app.post("/predict", response_model=PredictResponse, dependencies=[Depends(require_api_key)])
 def predict(req: PredictRequest, background: BackgroundTasks):
     resp, row = _predict_one(req)
-    background.add_task(_log_prediction, [row])
+    if row:
+        background.add_task(_log_prediction, [row])
     return resp
 
 
-@app.post("/predict/batch", response_model=BatchPredictResponse)
+@app.post("/predict/batch", response_model=BatchPredictResponse, dependencies=[Depends(require_api_key)])
 def predict_batch(req: BatchPredictRequest, background: BackgroundTasks):
     t0 = time.perf_counter()
     results = [_predict_one(item) for item in req.items]
-    background.add_task(_log_prediction, [r for _, r in results])
+    rows = [r for _, r in results if r]
+    if rows:
+        background.add_task(_log_prediction, rows)
     return BatchPredictResponse(predictions=[p for p, _ in results],
                                 total_latency_ms=round((time.perf_counter() - t0) * 1000, 2))
 
 
-@app.get("/features/{entity_id}")
+@app.post("/model/reload", response_model=ReloadResponse, dependencies=[Depends(require_api_key)])
+def reload_model():
+    """Hot swap after retraining: loads and verifies the artifacts in MODEL_DIR without a restart."""
+    previous = state.predictor.version if state.predictor else None
+    try:
+        new = Predictor.load(get_settings().model_dir)
+    except Exception as exc:  # keep serving the old model if the new one is broken
+        raise HTTPException(500, f"reload failed, previous model kept: {exc}") from exc
+    state.predictor = new
+    return ReloadResponse(previous_version=previous, model_version=new.version, threshold=new.threshold)
+
+
+@app.get("/features/{entity_id}", dependencies=[Depends(require_api_key)])
 def features(entity_id: int):
     if state.feature_client is None:
         raise HTTPException(503, "feature store is not available")

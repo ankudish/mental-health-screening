@@ -325,6 +325,11 @@ def stage_final(splits) -> dict:
     res["latency"] = measure_latency(predictor, splits["test"]["text_clean"].tolist())
     card["latency_ms"] = res["latency"]
     (settings.model_dir / "model_card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
+    try:  # FR-10: register the new model version in ml.model_registry
+        from src.models.registry import register
+        res["registered_version"] = register(get_engine(), settings.model_dir)
+    except Exception as exc:  # pragma: no cover - DB is optional for offline training
+        log.warning("model registry unavailable: %s", exc)
     res["selection_table"] = table.to_dict(orient="records")
     res["selected"] = best_name
     _dump("final", res)

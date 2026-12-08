@@ -89,3 +89,59 @@ def test_metrics_endpoint(client):
 def test_features_endpoint(client):
     r = client.get("/features/1")
     assert r.status_code in (200, 404, 503)
+
+
+def test_explanation_present(predictor):
+    p = predictor.predict("I want to die, I feel worthless and alone")
+    assert 0 < len(p.explanation) <= 5
+    assert {"feature", "contribution", "direction"} <= set(p.explanation[0])
+    assert any(e["direction"] == "disorder" for e in p.explanation)
+    assert predictor.predict("hello friends", explain=False).explanation == []
+
+
+def test_predict_response_has_explanation_and_not_stored_without_consent(client):
+    body = client.post("/predict", json={"text": "I feel hopeless every day", "patient_id": 7}).json()
+    assert body["explanation"] and body["stored"] is False
+
+
+class _Writer:
+    def __init__(self):
+        self.rows = []
+
+    def write_many(self, rows):
+        self.rows.extend(rows)
+        return len(rows)
+
+
+def test_consent_stores_pseudonymised_row_without_text(client):
+    from api.main import pseudonymize, state
+    w, old = _Writer(), state.writer
+    state.writer = w
+    try:
+        body = client.post("/predict", json={"text": "I panic all the time", "patient_id": 42,
+                                             "consent_to_store": True}).json()
+    finally:
+        state.writer = old
+    assert body["stored"] is True and len(w.rows) == 1
+    row = w.rows[0]
+    assert row["entity_id"] == pseudonymize(42) != 42
+    assert "text" not in row and all("panic" not in str(v) for v in row.values())
+
+
+def test_pseudonymize_is_stable():
+    from api.main import pseudonymize
+    assert pseudonymize(1) == pseudonymize(1) != pseudonymize(2)
+    assert pseudonymize(None) is None and 0 <= pseudonymize(5) < 2 ** 63
+
+
+def test_api_key_required_when_configured(client, monkeypatch):
+    monkeypatch.setenv("API_KEY", "secret")
+    assert client.post("/predict", json={"text": "I am fine thanks"}).status_code == 401
+    ok = client.post("/predict", json={"text": "I am fine thanks"}, headers={"X-API-Key": "secret"})
+    assert ok.status_code == 200
+    assert client.get("/health").status_code == 200  # health stays open
+
+
+def test_model_reload(client):
+    r = client.post("/model/reload")
+    assert r.status_code == 200 and r.json()["model_version"]

@@ -661,5 +661,12 @@
       "meets": true
     }
   ],
-  "selected": "lightgbm"
+  "selected": "lightgbm",
+  "latency_with_explanation": {
+    "n": 300,
+    "p50_ms": 39.47264849921339,
+    "p95_ms": 47.555534753337284,
+    "p99_ms": 54.55857639128225,
+    "max_ms": 58.49758499971358
+  }
 }
