@@ -77,7 +77,7 @@
 ### 1. Всё в Docker
 
 ```bash
-cp .env.example .env
+cp .env.example .env                                    # затем впишите в .env свой API_KEY и PSEUDONYM_SALT
 docker compose up -d postgres redis kafka kafka-init   # инфраструктура
 docker compose --profile jobs run etl                  # CSV -> raw -> cleaned -> enriched -> features -> Feature Store
 docker compose up -d api consumer prometheus           # API (localhost:8000), 2 консьюмера, Prometheus (localhost:9090)
@@ -96,6 +96,30 @@ curl -s -X POST localhost:8000/predict -H 'Content-Type: application/json' -H "X
 * В ответе есть `explanation`: топ-5 признаков с вкладом в решение.
 * Текст не сохраняется. Результат пишется в `ml.predictions` только при `consent_to_store: true`, а `patient_id` заменяется псевдонимом (HMAC-SHA256 с `PSEUDONYM_SALT`).
 * После переобучения (`python -m src.models.train --stage final` регистрирует версию в `ml.model_registry`) новая модель подхватывается без перезапуска: `POST /model/reload`.
+
+**Два канала приёма анамнеза:**
+
+| | Синхронный | Асинхронный |
+|---|---|---|
+| Для чего | врач на приёме, ответ нужен сразу | поток анкет, чата, выгрузок из МИС |
+| Вход | `POST /predict` | `POST /anamnesis` → Kafka (priority / standard) |
+| Ответ | результат в ответе | `202` + `message_key`; результат — `GET /anamnesis/{message_key}` |
+
+```bash
+set -a; source .env; set +a      # подтянуть API_KEY в shell
+curl -s -X POST localhost:8000/anamnesis -H 'Content-Type: application/json' -H "X-API-Key: $API_KEY" \
+  -d '{"text": "I wake up at 4 am and cannot stop worrying", "patient_id": 101, "source": "intake_form"}'
+curl -s localhost:8000/anamnesis/<message_key из ответа> -H "X-API-Key: $API_KEY"
+```
+
+### Проверка слоёв данных и стриминга
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM monitoring.v_layer_counts"'
+docker compose exec redis redis-cli HGETALL fs:text_features:42
+docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --group mh-scoring-consumers
+docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:9092 --topic anamnesis.dlq
+```
 
 ### 2. Локальная разработка
 

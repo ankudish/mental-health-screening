@@ -73,7 +73,7 @@ cmp_rows = [[NAMES[m], f(r["val"]["roc_auc"], 4), f(r["val"]["pr_auc"], 4), f(r[
 tun_rows = [[NAMES[m], f"{f(r['cv_best']['roc_auc'], 4)} ± {f(r['cv_best_std']['roc_auc'], 4)}",
              f(-r["cv_best"]["fpr_at_recall85"], 4), f(r["val"]["roc_auc"], 4), f(r["val"]["fpr_at_recall_0.85"], 4),
              f(r["val"]["recall"]), f(r["val"]["fpr"]), r["n_candidates"]] for m, r in tun.items()]
-params_rows = [[NAMES[m], "<br>".join(f"{k.split('__')[-1]} = {v if not isinstance(v, float) else round(v, 5)}"
+params_rows = [[NAMES[m], "; ".join(f"{k.split('__')[-1]} = {v if not isinstance(v, float) else round(v, 5)}"
                                       for k, v in r["best_params"].items())] for m, r in tun.items()]
 final_rows = []
 for s, lab in (("val", "val (подбор порога)"), ("test", "test (hold-out)"), ("external", "external (независимый)")):
@@ -228,13 +228,13 @@ def build_html() -> str:
 <h3>3.2 Функциональные требования</h3>
 <p>Система должна обеспечивать следующие функции:</p>
 {table(["ID", "Функциональное требование", "Реализация"], [
-    ["FR&#8209;01", "Принимать текстовые данные анамнеза пациента", "<code>POST /predict</code>, <code>POST /predict/batch</code> (до 100 текстов), Kafka-топики"],
+    ["FR&#8209;01", "Принимать текстовые данные анамнеза пациента", "<code>POST /predict</code>, <code>POST /predict/batch</code> (до 100 текстов) — синхронно; <code>POST /anamnesis</code> → Kafka — асинхронно"],
     ["FR&#8209;02", "Проверять корректность и полноту входных данных", "pydantic: 3–20 000 символов, наличие букв, <code>patient_id</code> ≥ 0 → HTTP 422; некорректные сообщения Kafka → DLQ"],
     ["FR&#8209;03", "Выполнять предварительную обработку текста", "<code>clean_text</code>: нормализация Unicode/HTML, нижний регистр, замена URL, e-mail, упоминаний; одна функция для обучения и инференса"],
     ["FR&#8209;04", "Преобразовывать текст в признаки для ML-модели", "TF-IDF + 13 психолингвистических и лексиконных признаков; Feature Store (PostgreSQL + Redis)"],
     ["FR&#8209;05", "Выполнять классификацию входного текста", "решение «признаки есть / нет» по порогу, уровень риска, предполагаемый тип состояния"],
     ["FR&#8209;06", "Рассчитывать вероятность принадлежности к целевому классу", "<code>disorder_probability</code> (калибровка проверена на test)"],
-    ["FR&#8209;07", "Возвращать результат классификации через API", "JSON-ответ FastAPI; для потока — запись в <code>ml.predictions</code>"],
+    ["FR&#8209;07", "Возвращать результат классификации через API", "JSON-ответ FastAPI; для асинхронного канала — <code>GET /anamnesis/{key}</code> (результат из <code>ml.predictions</code>)"],
     ["FR&#8209;08", "Предоставлять объяснение наиболее значимых признаков предсказания", "поле <code>explanation</code>: признак, вклад, направление"],
     ["FR&#8209;09", "Сохранять техническую информацию о запросах и результатах при соблюдении требований конфиденциальности", "метрики Prometheus (без содержимого); результаты — только с согласия, без текста, с псевдонимом пациента"],
     ["FR&#8209;10", "Обеспечивать возможность обновления и повторного обучения модели", "<code>src.etl_pipeline</code> → <code>src.models.train</code> → <code>ml.model_registry</code> → <code>POST /model/reload</code>"],
@@ -282,12 +282,19 @@ def build_html() -> str:
     ["Хранилище слоёв", "PostgreSQL 16", "схемы <code>raw</code>, <code>cleaned</code>, <code>enriched</code>, <code>features</code>; SQL-функция сплита"],
     ["Feature Store", "PostgreSQL (offline) + Redis (online)", "10 признаков; backfill по месяцам; point-in-time; материализация; Python-клиент с fallback"],
     ["Обучение и оценка", "scikit-learn 1.5, LightGBM 4.5", "4 алгоритма, RandomizedSearchCV, порог на val, bootstrap-ДИ, гипотезы, A/B"],
-    ["Артефакты", "joblib + model_card.json", "версия, гиперпараметры, метрики, sha256, версии библиотек"],
     ["Сервинг", "FastAPI + pydantic, uvicorn (2 воркера)", "REST API с валидацией, ключом доступа и объяснением; журнал предсказаний в <code>ml.predictions</code> (только с согласия, без текста)"],
-    ["Реестр моделей", "PostgreSQL <code>ml.model_registry</code>", "версии моделей (версия + sha256), активная версия; горячая замена через <code>POST /model/reload</code>"],
+    ["Артефакты и реестр", "joblib, model_card.json, <code>ml.model_registry</code>", "версии, метрики, sha256 и версии библиотек; активная версия; горячая замена через <code>POST /model/reload</code>"],
     ["Стриминг", "Kafka 3.8 (KRaft), confluent-kafka", "идемпотентный producer с маршрутизацией; одна consumer group из 2 экземпляров с ручным commit; DLQ"],
     ["Мониторинг", "Prometheus + alert rules; PSI", "латентность, ошибки, доля положительных, распределение вероятностей; дрейф признаков"],
     ["Развёртывание", "Docker, Docker Compose", "postgres, redis, kafka, api, consumer (2 экземпляра), prometheus; job-профиль: etl, producer, drift-monitor"],
+])}
+<p><b>Два канала приёма анамнеза.</b> Они решают разные задачи и работают на одной модели.</p>
+{table(["", "Синхронный: REST API", "Асинхронный: Kafka"], [
+    ["Сценарий", "врач на приёме вводит анамнез в МИС и сразу видит оценку", "поток анкет при записи, сообщений чата, выгрузок из МИС"],
+    ["Вход", "<code>POST /predict</code>, <code>/predict/batch</code>", "<code>POST /anamnesis</code> → топик priority или standard"],
+    ["Ответ", "сразу, в ответе на запрос (p95 ≈ 48 мс)", "HTTP 202 и ключ сообщения; результат — <code>GET /anamnesis/{key}</code>"],
+    ["Сильные стороны", "простота, минимальная задержка", "буфер при пиках, тексты не теряются при сбоях, приоритет, масштабирование"],
+    ["Хранение результата", "только при <code>consent_to_store = true</code>", "результат (без текста, с псевдонимом пациента) — это и есть очередь специалиста"],
 ])}
 
 <h2>5. Анализ данных</h2>
@@ -427,7 +434,7 @@ FPR {f(abs_['B']['fpr'])} (n = {abs_['B']['n']}). Z-тест прироста Re
 ({'выполнена' if abs_['fpr_noninferiority']['non_inferior'] else 'не доказана'}). Объёма test для детекции небольших приростов не хватает,
 что согласуется с расчётом мощности. Поэтому решение о раскатке принимается по онлайн-тесту с рассчитанным объёмом.</p>
 <h3>7.6 Инфраструктура: API, стриминг, мониторинг, тесты</h3>
-<p><b>REST API</b> (FastAPI): <code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/model/reload</code>, <code>/health</code>, <code>/metrics</code>. Доступ ко всем эндпоинтам, кроме <code>/health</code> и <code>/metrics</code>, — по заголовку <code>X-API-Key</code>. Текст анамнеза не сохраняется; результат пишется в журнал только при <code>consent_to_store = true</code>, а идентификатор пациента заменяется псевдонимом (HMAC-SHA256 с секретной солью).
+<p><b>REST API</b> (FastAPI): <code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/model/reload</code>, <code>/anamnesis</code> (приём в Kafka) и <code>/anamnesis/{{key}}</code> (результат), <code>/health</code>, <code>/metrics</code>. Доступ ко всем эндпоинтам, кроме <code>/health</code> и <code>/metrics</code>, — по заголовку <code>X-API-Key</code>. Текст анамнеза не сохраняется; результат пишется в журнал только при <code>consent_to_store = true</code>, а идентификатор пациента заменяется псевдонимом (HMAC-SHA256 с секретной солью).
 Pydantic-валидация (3–20 000 символов, наличие букв, <code>patient_id</code> ≥ 0, батч ≤ 100); дисклеймер «не диагноз»; уровень риска (Suicidal или p ≥ 0.9 → high).
 <b>Kafka</b>: producer маршрутизирует тексты по содержимому (priority / standard, ключ = <code>entity_id</code>); он идемпотентный (acks=all) с повторами
 и back-off, есть asyncio-обёртка. Consumer group из двух экземпляров: <code>enable.auto.commit=false</code>, батч пишется в PostgreSQL одной транзакцией,

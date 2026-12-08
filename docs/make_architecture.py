@@ -57,7 +57,7 @@ intake = box(3, 55, 21, 20, "New requests", "new anamnesis texts\nfrom EHR / MIS
 # --- processing
 group(30, 52, 30, 47, "2. Ingestion & processing", "proc")
 etl = box(32, 79, 26, 15, "ETL pipeline (Python)", "load -> clean -> dedup ->\nleakage removal -> features\n+ condition lexicon", "proc")
-prod = box(32, 55, 26, 18, "Kafka producer", "content routing: priority /\nstandard, key = entity_id,\nidempotent, retries, async", "proc")
+prod = box(32, 55, 26, 18, "Kafka producer (API)", "POST /anamnesis -> 202;\ncontent routing: priority /\nstandard, key = entity_id,\nidempotent, retries, async", "proc")
 
 # --- streaming
 group(30, 3, 30, 45, "3. Streaming (Kafka, KRaft)", "proc")
@@ -87,7 +87,7 @@ arrow(train, evalb, side="b2t", color=E["ml"]); arrow(evalb, art, side="b2t", co
 
 # --- serving
 group(106, 3, 30, 45, "6. Serving", "serve")
-api = box(108, 25, 26, 18, "FastAPI (2 workers)", "POST /predict, /predict/batch,\n/model/reload; GET /features/{id},\n/model/info, /health, /metrics\nAPI key, pydantic validation", "serve")
+api = box(108, 25, 26, 18, "FastAPI (2 workers)", "sync: POST /predict, /predict/batch\nasync: POST /anamnesis,\nGET /anamnesis/{key}\n/model/reload, /model/info\nAPI key, pydantic validation", "serve")
 client = box(108, 6, 26, 14, "Clinician / EHR", "screening result +\nrisk level + condition", "serve")
 
 # --- monitoring
@@ -98,7 +98,7 @@ drift = box(142, 28, 25, 16, "Drift monitor (PSI)", "train vs recent features\nf
 retrain = box(142, 6, 25, 14, "Feedback loop", "true labels -> live recall/FPR\n-> retraining & A/B", "mon")
 
 arrow(csv, etl, "CSV")
-arrow(intake, prod, "JSON")
+arrow(intake, prod, "POST /anamnesis")
 arrow(etl, raw, "SQLAlchemy")
 arrow(fe, prod, "replay", side="l2r", color=E["proc"], ls="--")
 arrow(prod, topics, side="b2t", color=E["proc"])
