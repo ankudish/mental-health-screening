@@ -92,7 +92,7 @@ add("Очистка и логические слои (PostgreSQL)", f"""<div cla
 
 add("Feature Store и обогащение через веб-скрейпинг", """<div class="cols"><div>
 <h3>Offline (PostgreSQL)</h3><ul>
-<li><code>text_features_offline</code>: 10 признаков, ключ <code>(entity_id, event_ts)</code></li>
+<li><code>text_features_offline</code>: 13 признаков (как у модели), ключ <code>(entity_id, event_ts)</code></li>
 <li>ETL: raw → feature engineering → запись в хранилище</li>
 <li>SQL-функции <code>backfill_text_features</code> и <code>backfill_range_monthly</code> — заполнение истории</li>
 <li><code>get_features_as_of</code> и point-in-time join для обучающих выборок</li></ul>

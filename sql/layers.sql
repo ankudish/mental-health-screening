@@ -68,15 +68,19 @@ RETURNS INT LANGUAGE plpgsql AS $$
 DECLARE n INT;
 BEGIN
     INSERT INTO feature_store.text_features_offline AS t (
-        entity_id, event_ts, log_n_words, first_person_sg_ratio, negation_ratio, absolutist_ratio,
+        entity_id, event_ts, log_n_words, avg_word_len, type_token_ratio, upper_ratio,
+        first_person_sg_ratio, negation_ratio, absolutist_ratio,
         neg_emotion_ratio, pos_emotion_ratio, has_suicidal_kw, lex_depression, lex_anxiety, lex_suicidal)
-    SELECT c.post_id, c.event_ts, ln(1 + e.n_words), e.first_person_sg_ratio, e.negation_ratio,
+    SELECT c.post_id, c.event_ts, ln(1 + e.n_words), e.avg_word_len, e.type_token_ratio, e.upper_ratio,
+           e.first_person_sg_ratio, e.negation_ratio,
            e.absolutist_ratio, e.neg_emotion_ratio, e.pos_emotion_ratio, e.has_suicidal_kw,
            e.lex_depression, e.lex_anxiety, e.lex_suicidal
     FROM cleaned.posts c JOIN enriched.posts e USING (post_id)
     WHERE c.event_ts >= p_from AND c.event_ts < p_to
     ON CONFLICT (entity_id, event_ts) DO UPDATE SET
-        log_n_words = EXCLUDED.log_n_words, first_person_sg_ratio = EXCLUDED.first_person_sg_ratio,
+        log_n_words = EXCLUDED.log_n_words, avg_word_len = EXCLUDED.avg_word_len,
+        type_token_ratio = EXCLUDED.type_token_ratio, upper_ratio = EXCLUDED.upper_ratio,
+        first_person_sg_ratio = EXCLUDED.first_person_sg_ratio,
         negation_ratio = EXCLUDED.negation_ratio, absolutist_ratio = EXCLUDED.absolutist_ratio,
         neg_emotion_ratio = EXCLUDED.neg_emotion_ratio, pos_emotion_ratio = EXCLUDED.pos_emotion_ratio,
         has_suicidal_kw = EXCLUDED.has_suicidal_kw, lex_depression = EXCLUDED.lex_depression,
@@ -112,6 +116,9 @@ $$;
 -- ---------- Registry of feature definitions ----------
 INSERT INTO feature_store.feature_registry(feature_name, feature_view, dtype, description, source) VALUES
  ('log_n_words','text_features','real','ln(1 + number of words)','enriched.posts.n_words'),
+ ('avg_word_len','text_features','real','Average word length in characters','text'),
+ ('type_token_ratio','text_features','real','Unique words / all words (lexical diversity)','text'),
+ ('upper_ratio','text_features','real','Share of upper-case letters in the raw text','text'),
  ('first_person_sg_ratio','text_features','real','Share of first-person singular pronouns (I, me, my...)','text'),
  ('negation_ratio','text_features','real','Share of negations (not, never, can''t...)','text'),
  ('absolutist_ratio','text_features','real','Share of absolutist words (always, nothing, completely...)','text'),

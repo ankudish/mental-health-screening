@@ -37,3 +37,9 @@ def test_client_prefers_online_and_falls_back(monkeypatch):
     assert client.get_online_features(6)["_source"] == "postgres"
     monkeypatch.setattr(offline, "latest_features", lambda engine, ids: pd.DataFrame())
     assert client.get_online_features(7) is None
+
+
+def test_store_holds_every_numeric_feature_of_the_model():
+    from src.feature_store.offline import FEATURE_COLUMNS
+    from src.features.build import MODEL_NUMERIC_FEATURES
+    assert FEATURE_COLUMNS == list(MODEL_NUMERIC_FEATURES) and len(FEATURE_COLUMNS) == 13

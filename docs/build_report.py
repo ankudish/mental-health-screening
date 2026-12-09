@@ -280,7 +280,7 @@ def build_html() -> str:
     ["Источники", "CSV (Kaggle); новые запросы из МИС, анкет и чата", "размеченные тексты для обучения; новые тексты анамнеза (JSON) для оценки"],
     ["ETL", "Python, pandas, SQLAlchemy", "загрузка в raw, очистка, дедупликация, удаление утечки, признаки и лексикон (<code>src/etl_pipeline.py</code>)"],
     ["Хранилище слоёв", "PostgreSQL 16", "схемы <code>raw</code>, <code>cleaned</code>, <code>enriched</code>, <code>features</code>; SQL-функция сплита"],
-    ["Feature Store", "PostgreSQL (offline) + Redis (online)", "10 признаков; backfill по месяцам; point-in-time; материализация; Python-клиент с fallback"],
+    ["Feature Store", "PostgreSQL (offline) + Redis (online)", "те же 13 числовых признаков, что у модели; backfill по месяцам; point-in-time; материализация; Python-клиент с fallback"],
     ["Обучение и оценка", "scikit-learn 1.5, LightGBM 4.5", "4 алгоритма, RandomizedSearchCV, порог на val, bootstrap-ДИ, гипотезы, A/B"],
     ["Сервинг", "FastAPI + pydantic, uvicorn (2 воркера)", "REST API с валидацией, ключом доступа и объяснением; журнал предсказаний в <code>ml.predictions</code> (только с согласия, без текста)"],
     ["Артефакты и реестр", "joblib, model_card.json, <code>ml.model_registry</code>", "версии, метрики, sha256 и версии библиотек; активная версия; горячая замена через <code>POST /model/reload</code>"],
@@ -341,7 +341,7 @@ def build_html() -> str:
     ["<code>cleaned.posts</code>", "очищенный текст, нормализованная метка, is_disorder, флаги, event_ts", f"{etl['layer_counts']['cleaned']:,}"],
     ["<code>enriched.posts</code>", "20 вычисляемых и лексиконных признаков, флаг выброса", f"{etl['layer_counts']['enriched']:,}"],
     ["<code>features.post_features</code>", "13 отобранных признаков + текст + сплит train/val/test/external (SQL-функция)", f"{etl['layer_counts']['features']:,}"],
-    ["<code>feature_store.text_features_offline</code>", "10 признаков, ключ (entity_id, event_ts); backfill помесячно SQL-функцией", f"{etl['layer_counts']['feature_store_offline']:,}"],
+    ["<code>feature_store.text_features_offline</code>", "13 признаков (те же, что в <code>features.post_features</code>), ключ (entity_id, event_ts); backfill помесячно SQL-функцией", f"{etl['layer_counts']['feature_store_offline']:,}"],
     ["Redis <code>fs:text_features:&lt;id&gt;</code>", "online-материализация последних значений, TTL 30 дней", f"{etl.get('redis_materialized', 0):,}"],
 ])}
 <p>Сплит детерминированный: md5(<code>post_id</code>) внутри каждого класса даёт 70/15/15, то есть train {sum(r['n'] for r in etl['split_balance'] if r['split']=='train'):,},

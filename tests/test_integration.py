@@ -54,7 +54,7 @@ def test_online_materialization_roundtrip(engine):
     row["event_ts"] = row["event_ts"].astype(str)
     store.write_batch(row.to_dict("records"))
     feats = FeatureStoreClient(engine, store).get_online_features(eid)
-    assert feats["_source"] == "redis" and "lex_suicidal" in feats
+    assert feats["_source"] == "redis" and set(offline.FEATURE_COLUMNS) <= set(feats)
 
 
 def test_prediction_writer_is_idempotent(engine):

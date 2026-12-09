@@ -71,7 +71,7 @@ notebooks = {
 ("code", "pd.read_sql('SELECT * FROM enriched.posts LIMIT 3', engine).T"),
 ("code", "pd.read_sql('SELECT * FROM features.v_split_balance', engine).pivot(index='label', columns='split', values='n')"),
 ("code", "pd.read_sql('SELECT * FROM features.post_features LIMIT 3', engine).T"),
-("md", "## 5. Feature Store\nOffline-хранилище: `feature_store.text_features_offline` (10 признаков, point-in-time ключ `entity_id, event_ts`), "
+("md", "## 5. Feature Store\nOffline-хранилище: `feature_store.text_features_offline` (13 признаков, те же, что у модели, point-in-time ключ `entity_id, event_ts`), "
        "заполняется SQL-функцией `feature_store.backfill_range_monthly`. Online: Redis (`fs:text_features:<id>`)."),
 ("code", "pd.read_sql('SELECT * FROM feature_store.materialization_log ORDER BY run_id DESC LIMIT 5', engine)"),
 ("code", "from src.feature_store.client import FeatureStoreClient\nfs = FeatureStoreClient(engine)\nfs.get_online_features(int(raw.raw_id.iloc[10]))"),

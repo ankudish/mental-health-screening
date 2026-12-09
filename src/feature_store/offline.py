@@ -8,14 +8,12 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from src.feature_store.online import OnlineFeatureStore
+from src.features.build import MODEL_NUMERIC_FEATURES
 
 log = logging.getLogger(__name__)
 
-FEATURE_COLUMNS = [
-    "log_n_words", "first_person_sg_ratio", "negation_ratio", "absolutist_ratio",
-    "neg_emotion_ratio", "pos_emotion_ratio", "has_suicidal_kw",
-    "lex_depression", "lex_anxiety", "lex_suicidal",
-]
+# the store holds exactly the numeric features the model consumes (no training-serving gap)
+FEATURE_COLUMNS = list(MODEL_NUMERIC_FEATURES)
 
 
 def backfill(engine: Engine, start: str = "2024-01-01", end: str = "2025-01-01") -> pd.DataFrame:

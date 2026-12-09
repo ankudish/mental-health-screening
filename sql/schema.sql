@@ -85,12 +85,19 @@ CREATE TABLE IF NOT EXISTS feature_store.feature_registry (
 CREATE TABLE IF NOT EXISTS feature_store.text_features_offline (
     entity_id               BIGINT      NOT NULL,          -- post / anamnesis id
     event_ts                TIMESTAMPTZ NOT NULL,          -- point-in-time of the feature values
-    log_n_words             REAL, first_person_sg_ratio REAL, negation_ratio REAL,
+    -- the same 13 numeric features the model uses (MODEL_NUMERIC_FEATURES)
+    log_n_words             REAL, avg_word_len REAL, type_token_ratio REAL, upper_ratio REAL,
+    first_person_sg_ratio   REAL, negation_ratio REAL,
     absolutist_ratio        REAL, neg_emotion_ratio REAL, pos_emotion_ratio REAL,
     has_suicidal_kw         REAL, lex_depression REAL, lex_anxiety REAL, lex_suicidal REAL,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (entity_id, event_ts)
 );
+-- migration for databases created when the store held only 10 features
+ALTER TABLE feature_store.text_features_offline
+    ADD COLUMN IF NOT EXISTS avg_word_len REAL,
+    ADD COLUMN IF NOT EXISTS type_token_ratio REAL,
+    ADD COLUMN IF NOT EXISTS upper_ratio REAL;
 CREATE INDEX IF NOT EXISTS ix_tfo_event_ts ON feature_store.text_features_offline(event_ts);
 
 CREATE TABLE IF NOT EXISTS feature_store.materialization_log (
