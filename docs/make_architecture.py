@@ -56,8 +56,9 @@ intake = box(3, 55, 21, 20, "New requests", "new anamnesis texts\nfrom EHR / MIS
 
 # --- processing
 group(30, 52, 30, 47, "2. Ingestion & processing", "proc")
-etl = box(32, 79, 26, 15, "ETL pipeline (Python)", "load -> clean -> dedup ->\nleakage removal -> features\n+ condition lexicon", "proc")
-prod = box(32, 55, 26, 18, "Kafka producer (API)", "POST /anamnesis -> 202;\ncontent routing: priority /\nstandard, key = entity_id,\nidempotent, retries, async", "proc")
+etl = box(32, 83.5, 26, 11, "ETL pipeline (Python)", "load -> clean -> dedup ->\nleakage removal -> features", "proc")
+lexb = box(32, 69, 26, 12, "Enrichment: lexicon builder", "web scraping NIMH + MedlinePlus\n(public domain) -> 3 x 80 terms\nJSON with version + sha256;\nrebuilt quarterly / on demand", "proc")
+prod = box(32, 54, 26, 12.5, "Kafka producer (API)", "POST /anamnesis -> 202;\ncontent routing: priority /\nstandard, key = entity_id,\nidempotent, retries, async", "proc")
 
 # --- streaming
 group(30, 3, 30, 45, "3. Streaming (Kafka, KRaft)", "proc")
@@ -82,7 +83,7 @@ arrow(fso, fsr, "materialize", side="b2t", color=E["store"])
 group(106, 52, 30, 47, "5. ML training & evaluation", "ml")
 train = box(108, 80, 26, 14, "Training", "LogReg (baseline) / SVM /\nLightGBM / MLP,\nRandomizedSearch + 3-fold CV", "ml")
 evalb = box(108, 64, 26, 12, "Evaluation", "threshold on val, bootstrap CI,\nhypotheses, A/B design", "ml")
-art = box(108, 54, 26, 8, "Model artifacts", "joblib + model_card (sha256)", "ml")
+art = box(108, 54, 26, 8, "Model artifacts", "joblib + model_card\n(sha256, lexicon version)", "ml")
 arrow(train, evalb, side="b2t", color=E["ml"]); arrow(evalb, art, side="b2t", color=E["ml"])
 
 # --- serving
@@ -98,6 +99,7 @@ drift = box(142, 28, 25, 16, "Drift monitor (PSI)", "train vs recent features\nf
 retrain = box(142, 6, 25, 14, "Feedback loop", "true labels -> live recall/FPR\n-> retraining & A/B", "mon")
 
 arrow(csv, etl, "CSV")
+arrow(lexb, etl, side="t2b", color=E["proc"])
 arrow(intake, prod, "POST /anamnesis")
 arrow(etl, raw, "SQLAlchemy")
 arrow(fe, prod, "replay", side="l2r", color=E["proc"], ls="--")

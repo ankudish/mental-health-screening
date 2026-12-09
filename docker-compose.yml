@@ -81,6 +81,12 @@ services:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
 
+  lexicon:                 # rebuild the enrichment lexicon (NIMH + MedlinePlus); then etl -> retrain
+    <<: *app
+    profiles: ["jobs"]
+    command: ["python", "-m", "src.features.lexicon"]
+    volumes: ["./data/external:/app/data/external"]
+
   producer:
     <<: *app
     profiles: ["jobs"]

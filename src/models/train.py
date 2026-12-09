@@ -31,6 +31,7 @@ from sklearn.pipeline import Pipeline
 from src.config import FIGURES_DIR, RANDOM_STATE, REPORTS_DIR, get_settings
 from src.db import get_engine
 from src.features.build import MODEL_NUMERIC_FEATURES
+from src.features.lexicon import lexicon_info
 from src.models import evaluation as ev
 from src.models import pipelines as pl
 from src.models.metrics import binary_report, choose_threshold, fpr_at_recall
@@ -319,6 +320,7 @@ def stage_final(splits) -> dict:
                     "lightgbm": __import__("lightgbm").__version__, "numpy": np.__version__,
                     "pandas": pd.__version__, "joblib": joblib.__version__},
         "training_data": {s: int(len(splits[s])) for s in splits},
+        "lexicon": lexicon_info(),  # features lex_* depend on it: the API checks it matches at load time
     }
     (settings.model_dir / "model_card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
     predictor = Predictor.load(settings.model_dir)

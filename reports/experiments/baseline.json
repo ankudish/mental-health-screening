@@ -67,7 +67,7 @@
     },
     "fpr_at_recall_0.85": 0.02796420581655481
   },
-  "fit_seconds": 10.2,
+  "fit_seconds": 9.2,
   "error_analysis_test": {
     "by_class": {
       "Anxiety": {

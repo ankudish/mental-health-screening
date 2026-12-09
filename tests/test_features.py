@@ -54,22 +54,59 @@ def test_lexicon_scores():
     assert lexicon.lexicon_scores([], lex)["lex_depression"] == 0.0
 
 
-def test_scrape_and_save_with_mocked_http(tmp_path, monkeypatch):
-    html = "<html><div id='mw-content-text'><p>panic attack fear panic fear heart</p><sup>1</sup></div></html>"
+class _Resp:
+    def __init__(self, text: str):
+        self.text, self.content = text, text.encode("utf-8")
 
-    class Resp:
-        text = html
+    def raise_for_status(self):
+        pass
 
-        def raise_for_status(self):
-            pass
 
+def test_fetch_page_text_keeps_main_content(monkeypatch):
+    html = ("<html><nav><p>menu</p></nav><main><p>panic attack fear</p><sup>1</sup>"
+            "<aside><p>related</p></aside><li>racing heart</li></main><footer><p>contact</p></footer></html>")
     import requests
-    monkeypatch.setattr(requests, "get", lambda *a, **k: Resp())
-    assert "panic" in lexicon.fetch_article_text("http://example")
+    monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(html))
+    text = lexicon.fetch_page_text("http://example")
+    assert "panic attack fear" in text and "racing heart" in text
+    assert "menu" not in text and "related" not in text and "contact" not in text
+
+
+def test_fetch_medlineplus_summary_picks_topic(monkeypatch):
+    xml = ("<nlmSearchResult><list>"
+           "<document url='https://medlineplus.gov/other.html'><content name='FullSummary'>wrong</content></document>"
+           "<document url='https://medlineplus.gov/anxiety.html'><content name='FullSummary'>"
+           "&lt;p&gt;Anxiety is a feeling of &lt;span&gt;worry&lt;/span&gt;&lt;/p&gt;</content></document>"
+           "</list></nlmSearchResult>")
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(xml))
+    assert lexicon.fetch_medlineplus_summary("https://medlineplus.gov/anxiety.html", "anxiety") == \
+        "Anxiety is a feeling of worry"
+    with pytest.raises(LookupError):
+        lexicon.fetch_medlineplus_summary("https://medlineplus.gov/missing.html", "x")
+
+
+def test_scrape_and_save_with_mocked_sources(tmp_path, monkeypatch):
+    words = {"depression": "sad hopeless sad hopeless", "anxiety": "panic worry panic worry",
+             "suicidal": "die kill die kill"}
+    monkeypatch.setattr(lexicon, "fetch_source",
+                        lambda url, term: next(w for c, w in words.items() if any(u == url for _, u, _ in lexicon.SOURCES[c])))
     path = tmp_path / "lex.json"
     payload = lexicon.scrape_and_save(path)
-    assert path.exists() and set(payload["lexicon"]) == set(lexicon.SOURCES)
-    assert json.loads(path.read_text())["sources"]
+    saved = json.loads(path.read_text())
+    assert set(saved["lexicon"]) == set(lexicon.SOURCES)
+    assert "panic" in saved["lexicon"]["anxiety"] and "sad" not in saved["lexicon"]["anxiety"]
+    assert saved["sha256"] == lexicon.lexicon_sha256(saved["lexicon"]) and payload["version"].endswith(saved["sha256"][:8])
+    assert {s["publisher"] for ss in saved["sources"].values() for s in ss} == {"NIMH", "MedlinePlus"}
+    assert lexicon.lexicon_info(path)["sha256"] == saved["sha256"]
+
+
+def test_lexicon_hash_and_diff():
+    a = {"anxiety": ["panic", "worry"], "depression": ["sad"]}
+    b = {"depression": ["sad"], "anxiety": ["worry", "panic"]}
+    assert lexicon.lexicon_sha256(a) == lexicon.lexicon_sha256(b)  # order does not matter
+    d = lexicon.diff_lexicons(a, {"anxiety": ["panic", "fear"], "depression": ["sad"]})
+    assert d["anxiety"] == {"added": ["fear"], "removed": ["worry"]} and d["depression"] == {"added": [], "removed": []}
 
 
 def test_enrich_and_model_features():

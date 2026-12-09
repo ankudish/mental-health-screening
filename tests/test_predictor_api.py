@@ -39,10 +39,21 @@ def test_integrity_check_detects_tampering(settings, tmp_path, predictor):
     assert Predictor.load(tmp_path, verify=False).version
 
 
+def test_model_trained_with_other_lexicon_is_refused(settings, tmp_path, predictor):
+    for f in settings.model_dir.iterdir():
+        shutil.copy(f, tmp_path / f.name)
+    card = json.loads((tmp_path / "model_card.json").read_text())
+    card["lexicon"] = {"version": "2000.01.01-deadbeef", "sha256": "f" * 64}
+    (tmp_path / "model_card.json").write_text(json.dumps(card))
+    with pytest.raises(ModelIntegrityError, match="lexicon"):
+        Predictor.load(tmp_path)
+
+
 @pytest.fixture(scope="module")
 def client(predictor):
     import os
     os.environ["LOG_PREDICTIONS"] = "0"
+    os.environ.pop("API_KEY", None)  # a key from a local .env must not break the open-access tests
     from api.main import app, state
     state.predictor = predictor
     with TestClient(app) as c:

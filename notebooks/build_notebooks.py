@@ -65,7 +65,7 @@ notebooks = {
        "обрезка выбросов по длине (>600 слов) → удаление утечки (тексты внешнего теста, присутствующие в обучающем пуле)."),
 ("code", "etl = load('etl_summary.json')\npd.Series(etl['cleaning'])"),
 ("code", "from src.data.cleaning import clean_text\nclean_text('Heyyyyy @bob I’m sooo TIRED!!! see https://x.com &amp; you')"),
-("md", "## 4. Enriched и Features слои\nEnriched: 20 вычисляемых признаков (психолингвистика + лексикон, собранный веб-скрейпингом Wikipedia). "
+("md", "## 4. Enriched и Features слои\nEnriched: 20 вычисляемых признаков (психолингвистика + лексикон, собранный веб-скрейпингом NIMH и MedlinePlus). "
        "Features: отобранные 13 числовых признаков + очищенный текст + детерминированный стратифицированный сплит 70/15/15 "
        "(SQL-функция `features.build_post_features`) + внешний hold-out."),
 ("code", "pd.read_sql('SELECT * FROM enriched.posts LIMIT 3', engine).T"),

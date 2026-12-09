@@ -1,84 +1,84 @@
 {
   "operating_point": {
-    "threshold": 0.2693213567990929,
+    "threshold": 0.2465479028945777,
     "val_recall": 0.9733508082131935,
-    "val_fpr": 0.09917971662938106,
+    "val_fpr": 0.09843400447427293,
     "rule": "max recall s.t. FPR<=0.10"
   },
   "val": {
-    "threshold": 0.2693213567990929,
-    "roc_auc": 0.9870921184186994,
-    "pr_auc": 0.9917074887604165,
+    "threshold": 0.2465479028945777,
+    "roc_auc": 0.9871018103962503,
+    "pr_auc": 0.9918365442362582,
     "recall": 0.9733508082131935,
-    "fpr": 0.09917971662938106,
-    "specificity": 0.9008202833706189,
-    "precision": 0.9436679373146971,
-    "f1": 0.9582795698924731,
+    "fpr": 0.09843400447427293,
+    "specificity": 0.901565995525727,
+    "precision": 0.9440677966101695,
+    "f1": 0.9584856958485696,
     "tp": 4456,
-    "fp": 266,
-    "tn": 2416,
+    "fp": 264,
+    "tn": 2418,
     "fn": 122,
     "meets_requirements": true,
     "at_0.5": {
       "threshold": 0.5,
-      "roc_auc": 0.9870921184186994,
-      "pr_auc": 0.9917074887604165,
-      "recall": 0.9580602883355177,
-      "fpr": 0.0633855331841909,
-      "specificity": 0.9366144668158091,
-      "precision": 0.9626865671641791,
-      "f1": 0.9603678563608495,
-      "tp": 4386,
-      "fp": 170,
-      "tn": 2512,
-      "fn": 192,
+      "roc_auc": 0.9871018103962503,
+      "pr_auc": 0.9918365442362582,
+      "recall": 0.9593709043250328,
+      "fpr": 0.06040268456375839,
+      "specificity": 0.9395973154362416,
+      "precision": 0.9644268774703557,
+      "f1": 0.961892247043364,
+      "tp": 4392,
+      "fp": 162,
+      "tn": 2520,
+      "fn": 186,
       "meets_requirements": true
     },
     "fpr_at_recall_0.85": 0.013422818791946308
   },
   "test": {
-    "threshold": 0.2693213567990929,
-    "roc_auc": 0.9887235052378951,
-    "pr_auc": 0.9934455718509584,
-    "recall": 0.9709606986899564,
-    "fpr": 0.08240119313944817,
-    "specificity": 0.9175988068605518,
-    "precision": 0.952656383890317,
-    "f1": 0.9617214532871973,
-    "tp": 4447,
-    "fp": 221,
-    "tn": 2461,
-    "fn": 133,
+    "threshold": 0.2465479028945777,
+    "roc_auc": 0.9884057634757349,
+    "pr_auc": 0.9933494272521647,
+    "recall": 0.9722707423580786,
+    "fpr": 0.08799403430275914,
+    "specificity": 0.9120059656972409,
+    "precision": 0.9496694391128172,
+    "f1": 0.9608371992663718,
+    "tp": 4453,
+    "fp": 236,
+    "tn": 2446,
+    "fn": 127,
     "meets_requirements": true,
     "at_0.5": {
       "threshold": 0.5,
-      "roc_auc": 0.9887235052378951,
-      "pr_auc": 0.9934455718509584,
-      "recall": 0.9541484716157205,
-      "fpr": 0.05070842654735272,
-      "specificity": 0.9492915734526473,
-      "precision": 0.9698180204172215,
-      "f1": 0.9619194364957077,
-      "tp": 4370,
-      "fp": 136,
-      "tn": 2546,
-      "fn": 210,
+      "roc_auc": 0.9884057634757349,
+      "pr_auc": 0.9933494272521647,
+      "recall": 0.9543668122270742,
+      "fpr": 0.048471290082028336,
+      "specificity": 0.9515287099179717,
+      "precision": 0.9711175294379026,
+      "f1": 0.9626693095474067,
+      "tp": 4371,
+      "fp": 130,
+      "tn": 2552,
+      "fn": 209,
       "meets_requirements": true
     },
-    "fpr_at_recall_0.85": 0.0145413870246085,
+    "fpr_at_recall_0.85": 0.013049962714392245,
     "ci95": {
       "recall": {
-        "value": 0.9709606986899564,
+        "value": 0.9722707423580786,
         "ci95": [
-          0.9660634337526086,
-          0.9757274577051585
+          0.9674052987744005,
+          0.9770522006998205
         ]
       },
       "fpr": {
-        "value": 0.08240119313944817,
+        "value": 0.08799403430275914,
         "ci95": [
-          0.07283917393839259,
-          0.09265787917963243
+          0.077881675216597,
+          0.09844016149671295
         ]
       }
     },
@@ -90,11 +90,11 @@
         },
         "Depression": {
           "n": 2139.0,
-          "detected_as_disorder": 0.971
+          "detected_as_disorder": 0.9738
         },
         "Normal": {
           "n": 2682.0,
-          "detected_as_disorder": 0.0824
+          "detected_as_disorder": 0.088
         },
         "Suicidal": {
           "n": 1642.0,
@@ -104,47 +104,42 @@
       "by_length": {
         "[0, 10)": {
           "n": 1268.0,
-          "fn_rate": 0.218,
-          "fp_rate": 0.0115
+          "fn_rate": 0.2256,
+          "fp_rate": 0.0088
         },
         "[10, 30)": {
           "n": 1623.0,
-          "fn_rate": 0.1368,
-          "fp_rate": 0.0553
+          "fn_rate": 0.1214,
+          "fp_rate": 0.0616
         },
         "[100, 300)": {
           "n": 1944.0,
-          "fn_rate": 0.0011,
-          "fp_rate": 0.427
+          "fn_rate": 0.0022,
+          "fp_rate": 0.4494
         },
         "[30, 100)": {
           "n": 2278.0,
-          "fn_rate": 0.016,
-          "fp_rate": 0.2982
+          "fn_rate": 0.015,
+          "fp_rate": 0.3216
         },
         "[300, 10000)": {
           "n": 149.0,
-          "fn_rate": 0.0,
-          "fp_rate": 0.5833
+          "fn_rate": 0.0073,
+          "fp_rate": 0.6667
         }
       },
-      "n_fn": 133,
-      "n_fp": 221,
+      "n_fn": 127,
+      "n_fp": 236,
       "fn_examples": [
         {
           "label": "Depression",
-          "score": 0.005,
+          "score": 0.002,
           "text": "god im stupid"
         },
         {
           "label": "Depression",
-          "score": 0.005,
-          "text": "ahhh"
-        },
-        {
-          "label": "Suicidal",
-          "score": 0.005,
-          "text": "in loving memory of.. url"
+          "score": 0.002,
+          "text": "filler text filler tezt"
         },
         {
           "label": "Depression",
@@ -153,35 +148,40 @@
         },
         {
           "label": "Depression",
-          "score": 0.007,
-          "text": "[ o!slim - safe weight loss and weight reduction by 10-12 kg in a month"
+          "score": 0.006,
+          "text": "ahhh"
+        },
+        {
+          "label": "Suicidal",
+          "score": 0.006,
+          "text": "user ,utah,want to take that perfect selfie? here\u00e2 s what you should be looking for in your phone camera!"
         }
       ],
       "fp_examples": [
         {
           "label": "Normal",
-          "score": 0.999,
+          "score": 1.0,
           "text": "once i committed mentally to therapy and knew i could pay for it, and that if me and the therapist didn't click that i would keep trying until someone did, the anxiety just got better, in the weeks leading up to therapy...."
         },
         {
           "label": "Normal",
-          "score": 0.999,
-          "text": "i generally like to finish the stuff i do that i consider to be work related but some things like video games, series or anything like that i don't want to end. i am scared of finishing them since i know going back to it..."
+          "score": 0.998,
+          "text": "hi i just wondered if any of you could offer some advice on this situation. i bought a house year ago, but i am yet to move in. i am in my early thirties but suffer from long-term depression, although i appear entirely n..."
         },
         {
           "label": "Normal",
           "score": 0.998,
-          "text": "anyone girls be my internet girlfriend so this is kinda serious kinda not im just so lonely i just want to love someone and be loved, is that so much to ask for? the worst part is constantly hearing other people and how ..."
+          "text": "why sorry why why am i like this im so stupid and worthless i cant do anything so stupid stupid stupid stupid worthless bitch i should die i cant die im too stupid to even die right please kill me make it stop nothing is..."
+        },
+        {
+          "label": "Normal",
+          "score": 0.998,
+          "text": "i generally like to finish the stuff i do that i consider to be work related but some things like video games, series or anything like that i don't want to end. i am scared of finishing them since i know going back to it..."
         },
         {
           "label": "Normal",
           "score": 0.997,
           "text": "even present-day situations where they are receiving love from a safe person can trigger the awareness and subsequent grief of knowing how unloved they were by comparison. anxiety and depression are considered commonplac..."
-        },
-        {
-          "label": "Normal",
-          "score": 0.997,
-          "text": "help, im nicotine addicted and im going through withdrawals please help me i feel so fucked up and i want to die help me.."
         }
       ],
       "fn_median_words": 18.0,
@@ -189,48 +189,48 @@
     }
   },
   "external": {
-    "threshold": 0.2693213567990929,
-    "roc_auc": 0.9661268643773847,
-    "pr_auc": 0.9869524257314406,
-    "recall": 0.9811827956989247,
-    "fpr": 0.33064516129032256,
-    "specificity": 0.6693548387096775,
-    "precision": 0.8990147783251231,
-    "f1": 0.9383033419023136,
-    "tp": 730,
-    "fp": 82,
-    "tn": 166,
-    "fn": 14,
+    "threshold": 0.2465479028945777,
+    "roc_auc": 0.969134798820673,
+    "pr_auc": 0.9883056537354048,
+    "recall": 0.9825268817204301,
+    "fpr": 0.32661290322580644,
+    "specificity": 0.6733870967741935,
+    "precision": 0.9002463054187192,
+    "f1": 0.9395886889460154,
+    "tp": 731,
+    "fp": 81,
+    "tn": 167,
+    "fn": 13,
     "meets_requirements": false,
     "at_0.5": {
       "threshold": 0.5,
-      "roc_auc": 0.9661268643773847,
-      "pr_auc": 0.9869524257314406,
-      "recall": 0.9717741935483871,
-      "fpr": 0.21774193548387097,
-      "specificity": 0.782258064516129,
-      "precision": 0.9305019305019305,
-      "f1": 0.9506903353057199,
-      "tp": 723,
-      "fp": 54,
-      "tn": 194,
-      "fn": 21,
+      "roc_auc": 0.969134798820673,
+      "pr_auc": 0.9883056537354048,
+      "recall": 0.9663978494623656,
+      "fpr": 0.20967741935483872,
+      "specificity": 0.7903225806451613,
+      "precision": 0.9325551232166018,
+      "f1": 0.9491749174917492,
+      "tp": 719,
+      "fp": 52,
+      "tn": 196,
+      "fn": 25,
       "meets_requirements": false
     },
-    "fpr_at_recall_0.85": 0.04032258064516129,
+    "fpr_at_recall_0.85": 0.036290322580645164,
     "ci95": {
       "recall": {
-        "value": 0.9811827956989247,
+        "value": 0.9825268817204301,
         "ci95": [
-          0.9699860457578035,
-          0.9905020352781547
+          0.9727464293199989,
+          0.9906545171339564
         ]
       },
       "fpr": {
-        "value": 0.33064516129032256,
+        "value": 0.32661290322580644,
         "ci95": [
-          0.2727272727272727,
-          0.39077000365363534
+          0.2685801652892562,
+          0.3849716889155542
         ]
       }
     },
@@ -238,15 +238,15 @@
       "by_class": {
         "Anxiety": {
           "n": 248.0,
-          "detected_as_disorder": 0.9919
+          "detected_as_disorder": 1.0
         },
         "Depression": {
           "n": 248.0,
-          "detected_as_disorder": 0.996
+          "detected_as_disorder": 0.9919
         },
         "Normal": {
           "n": 248.0,
-          "detected_as_disorder": 0.3306
+          "detected_as_disorder": 0.3266
         },
         "Suicidal": {
           "n": 248.0,
@@ -262,125 +262,125 @@
         "[10, 30)": {
           "n": 146.0,
           "fn_rate": 0.2593,
-          "fp_rate": 0.1849
+          "fp_rate": 0.1765
         },
         "[100, 300)": {
           "n": 332.0,
           "fn_rate": 0.0033,
-          "fp_rate": 0.6
+          "fp_rate": 0.64
         },
         "[30, 100)": {
           "n": 388.0,
-          "fn_rate": 0.0133,
-          "fp_rate": 0.4483
+          "fn_rate": 0.01,
+          "fp_rate": 0.4253
         },
         "[300, 10000)": {
           "n": 112.0,
           "fn_rate": 0.0095,
-          "fp_rate": 0.7143
+          "fp_rate": 0.8571
         }
       },
-      "n_fn": 14,
-      "n_fp": 82,
+      "n_fn": 13,
+      "n_fp": 81,
       "fn_examples": [
         {
           "label": "Suicidal",
-          "score": 0.023,
+          "score": 0.031,
           "text": "from a hypocrite, to all of you: a great song! url"
         },
         {
           "label": "Suicidal",
-          "score": 0.03,
-          "text": "wish i could live in an different worldthis world sucks"
-        },
-        {
-          "label": "Suicidal",
-          "score": 0.054,
+          "score": 0.049,
           "text": "should happenshould i drive to a hospital before blowing my brains out? i smoked and drank, though, so would they be able to get organs from me?"
         },
         {
           "label": "Suicidal",
-          "score": 0.067,
+          "score": 0.084,
           "text": "just a last screami have everything prepared"
         },
         {
           "label": "Suicidal",
-          "score": 0.088,
-          "text": "someone jumped off my building todayi wonder who they were, what they were like"
+          "score": 0.108,
+          "text": "i flunked all my exams am gonna suicideam going back home i will do it in the garage night"
+        },
+        {
+          "label": "Suicidal",
+          "score": 0.109,
+          "text": "wish i could live in an different worldthis world sucks"
         }
       ],
       "fp_examples": [
         {
           "label": "Normal",
           "score": 0.999,
-          "text": "i'm bored. made some rhythms more rhythms because i'm bored why am i forced to go though this pain? shit makes me want to put a bullet through my brain. depression attacking me from all sides like a horde, but i make shi..."
-        },
-        {
-          "label": "Normal",
-          "score": 0.999,
-          "text": "posting everyday until i get a girlfriend day 167 day 100: im hereby celebrating he 1344th aniversary of the death of pope adeudatus 2. on day 100. day 101: i like wood day 102: lorem ipsum dolor sit amet, consectetur ad..."
-        },
-        {
-          "label": "Normal",
-          "score": 0.998,
           "text": "please help me. i'm going nowhere in life and i don't want to live like this. this post may not be suitable for this sub, but i posted this on r/depression and r/suicidewatch, but got no comments and didn't show up in ne..."
         },
         {
           "label": "Normal",
-          "score": 0.998,
+          "score": 0.999,
           "text": "oof i wanna slice my wrists and just i wanna scream into the void and just kinda v a n i sh from earth also i feel like i wouldnt care if someone just chokes me to death out of nowhere because im a worthless piece of shi..."
         },
         {
           "label": "Normal",
-          "score": 0.995,
+          "score": 0.998,
+          "text": "i'm bored. made some rhythms more rhythms because i'm bored why am i forced to go though this pain? shit makes me want to put a bullet through my brain. depression attacking me from all sides like a horde, but i make shi..."
+        },
+        {
+          "label": "Normal",
+          "score": 0.997,
+          "text": "posting everyday until i get a girlfriend day 167 day 100: im hereby celebrating he 1344th aniversary of the death of pope adeudatus 2. on day 100. day 101: i like wood day 102: lorem ipsum dolor sit amet, consectetur ad..."
+        },
+        {
+          "label": "Normal",
+          "score": 0.987,
           "text": "katy perry gush :) ***hey guys, gals, and non binary pals :)*** so i'm bored and listening to music and i've recently started listening to some old katy perry songs that came out back when i was little. anddd i have quit..."
         }
       ],
-      "fn_median_words": 23.5,
+      "fn_median_words": 19.0,
       "all_median_words": 85.0
     }
   },
   "external_recalibrated": {
     "operating_point": {
-      "threshold": 0.8824275845213002,
-      "calib_recall": 0.9012987012987013,
-      "calib_fpr": 0.06201550387596899,
+      "threshold": 0.827116013410135,
+      "calib_recall": 0.922077922077922,
+      "calib_fpr": 0.06976744186046512,
       "rule": "min FPR s.t. recall>=0.90 on target calibration half"
     },
     "n_calib": 514,
     "n_eval": 478,
     "val_rule_on_eval": {
-      "threshold": 0.7710480468250536,
-      "recall": 0.947075208913649,
-      "fpr": 0.16806722689075632
+      "threshold": 0.8015653500835394,
+      "recall": 0.9387186629526463,
+      "fpr": 0.11764705882352941
     },
     "eval": {
-      "threshold": 0.8824275845213002,
-      "roc_auc": 0.9657545469441258,
-      "pr_auc": 0.9863332463413078,
-      "recall": 0.9164345403899722,
+      "threshold": 0.827116013410135,
+      "roc_auc": 0.9690784391751129,
+      "pr_auc": 0.9880602172836608,
+      "recall": 0.9331476323119777,
       "fpr": 0.1092436974789916,
       "specificity": 0.8907563025210083,
-      "precision": 0.9619883040935673,
-      "f1": 0.9386590584878745,
-      "tp": 329,
+      "precision": 0.9626436781609196,
+      "f1": 0.9476661951909476,
+      "tp": 335,
       "fp": 13,
       "tn": 106,
-      "fn": 30,
+      "fn": 24,
       "meets_requirements": true,
       "ci95": {
         "recall": {
-          "value": 0.9164345403899722,
+          "value": 0.9331476323119777,
           "ci95": [
-            0.8879168245547556,
-            0.9418374617712519
+            0.9061639980448211,
+            0.956989247311828
           ]
         },
         "fpr": {
           "value": 0.1092436974789916,
           "ci95": [
-            0.056072897196261684,
-            0.16814366057398067
+            0.05690289921767142,
+            0.16669999999999996
           ]
         }
       }
@@ -390,125 +390,125 @@
     "disorder": [
       [
         "depression",
-        26.557
+        30.363
       ],
       [
         "restless",
-        18.92
+        18.769
       ],
       [
         "anxiety",
-        13.526
+        14.985
       ],
       [
         "anxious",
-        12.264
+        12.072
       ],
       [
         "do not",
-        10.727
+        10.628
       ],
       [
         "life",
-        10.589
+        10.422
       ],
       [
         "cannot",
-        10.145
+        10.048
       ],
       [
         "nervous",
-        9.447
+        9.534
       ],
       [
         "myself",
-        8.632
+        8.714
+      ],
+      [
+        "restlessness",
+        8.049
       ],
       [
         "feel",
-        7.857
-      ],
-      [
-        "i cannot",
-        7.387
-      ],
-      [
-        "fuck",
-        7.364
-      ],
-      [
-        "hopeful",
-        7.246
+        7.992
       ],
       [
         "anyone",
-        7.207
+        7.392
+      ],
+      [
+        "fuck",
+        7.369
+      ],
+      [
+        "i cannot",
+        7.252
       ],
       [
         "living",
-        7.026
+        7.002
       ]
     ],
     "normal": [
       [
         "ptsd",
-        -7.597
+        -7.671
       ],
       [
         "don't",
-        -7.572
+        -7.436
       ],
       [
         "her",
-        -6.923
+        -7.007
       ],
       [
-        "sick",
-        -6.449
+        "work",
+        -5.865
       ],
       [
         "yes",
-        -5.911
-      ],
-      [
-        "he",
-        -5.556
+        -5.857
       ],
       [
         "i've",
-        -5.532
+        -5.598
+      ],
+      [
+        "he",
+        -5.471
+      ],
+      [
+        "sad",
+        -5.324
       ],
       [
         "dm me",
-        -5.245
+        -5.189
       ],
       [
         "the",
-        -4.97
+        -4.9
       ],
       [
         "im",
-        -4.956
-      ],
-      [
-        "him",
-        -4.888
-      ],
-      [
-        "school",
-        -4.854
+        -4.855
       ],
       [
         "discord",
-        -4.833
+        -4.854
+      ],
+      [
+        "him",
+        -4.837
+      ],
+      [
+        "first",
+        -4.774
       ],
       [
         "quot",
-        -4.829
-      ],
-      [
-        "also",
-        -4.81
+        -4.733
       ]
     ]
   },
@@ -516,15 +516,15 @@
     "grid": [
       {
         "C": 1.0,
-        "val_macro_f1": 0.786936607985175
+        "val_macro_f1": 0.7826954792878437
       },
       {
         "C": 3.0,
-        "val_macro_f1": 0.7925010676299533
+        "val_macro_f1": 0.7924438195103386
       },
       {
         "C": 10.0,
-        "val_macro_f1": 0.7872275704765861
+        "val_macro_f1": 0.7864223944874624
       }
     ],
     "labels": [
@@ -535,119 +535,120 @@
     ],
     "test": {
       "Normal": {
-        "precision": 0.9119565217391304,
-        "recall": 0.9384787472035794,
-        "f1-score": 0.9250275633958104,
+        "precision": 0.9136742836416395,
+        "recall": 0.9392244593586876,
+        "f1-score": 0.9262732119874977,
         "support": 2682.0
       },
       "Anxiety": {
-        "precision": 0.7820224719101123,
-        "recall": 0.8710888610763454,
-        "f1-score": 0.8241563055062167,
+        "precision": 0.7916194790486977,
+        "recall": 0.8748435544430538,
+        "f1-score": 0.83115338882283,
         "support": 799.0
       },
       "Depression": {
-        "precision": 0.756784434203789,
-        "recall": 0.6909770920991117,
-        "f1-score": 0.7223851417399805,
+        "precision": 0.7599591419816139,
+        "recall": 0.6956521739130435,
+        "f1-score": 0.7263851598730778,
         "support": 2139.0
       },
       "Suicidal": {
-        "precision": 0.6925858951175407,
-        "recall": 0.6997563946406821,
-        "f1-score": 0.6961526810057558,
+        "precision": 0.6947115384615384,
+        "recall": 0.7040194884287454,
+        "f1-score": 0.6993345432546885,
         "support": 1642.0
       },
-      "accuracy": 0.8041861746075462,
+      "accuracy": 0.8072156430735334,
       "macro avg": {
-        "precision": 0.7858373307426432,
-        "recall": 0.8000752737549297,
-        "f1-score": 0.7919304229119409,
+        "precision": 0.7899911107833724,
+        "recall": 0.8034349190358825,
+        "f1-score": 0.7957865759845235,
         "support": 7262.0
       },
       "weighted avg": {
-        "precision": 0.8023535239473194,
-        "recall": 0.8041861746075462,
-        "f1-score": 0.8024909575213852,
+        "precision": 0.8054595625639361,
+        "recall": 0.8072156430735334,
+        "f1-score": 0.8056184920424981,
         "support": 7262.0
       }
     },
     "external": {
       "Normal": {
-        "precision": 0.8125,
-        "recall": 0.7862903225806451,
-        "f1-score": 0.7991803278688525,
+        "precision": 0.8151260504201681,
+        "recall": 0.782258064516129,
+        "f1-score": 0.7983539094650206,
         "support": 248.0
       },
       "Anxiety": {
-        "precision": 0.7321428571428571,
-        "recall": 0.8266129032258065,
-        "f1-score": 0.7765151515151515,
+        "precision": 0.725,
+        "recall": 0.8185483870967742,
+        "f1-score": 0.7689393939393939,
         "support": 248.0
       },
       "Depression": {
-        "precision": 0.5447470817120622,
-        "recall": 0.5645161290322581,
-        "f1-score": 0.5544554455445545,
+        "precision": 0.5408560311284046,
+        "recall": 0.5604838709677419,
+        "f1-score": 0.5504950495049505,
         "support": 248.0
       },
       "Suicidal": {
-        "precision": 0.6744186046511628,
-        "recall": 0.5846774193548387,
-        "f1-score": 0.6263498920086393,
+        "precision": 0.6728110599078341,
+        "recall": 0.5887096774193549,
+        "f1-score": 0.6279569892473118,
         "support": 248.0
       },
-      "accuracy": 0.6905241935483871,
+      "accuracy": 0.6875,
       "macro avg": {
-        "precision": 0.6909521358765205,
-        "recall": 0.690524193548387,
-        "f1-score": 0.6891252042342995,
+        "precision": 0.6884482853641016,
+        "recall": 0.6875,
+        "f1-score": 0.6864363355391692,
         "support": 992.0
       },
       "weighted avg": {
-        "precision": 0.6909521358765205,
-        "recall": 0.6905241935483871,
-        "f1-score": 0.6891252042342993,
+        "precision": 0.6884482853641017,
+        "recall": 0.6875,
+        "f1-score": 0.6864363355391693,
         "support": 992.0
       }
     }
   },
   "latency": {
     "n": 300,
-    "p50_ms": 12.35727850053081,
-    "p95_ms": 24.917473900677585,
-    "p99_ms": 40.01906465873607,
-    "max_ms": 149.55929099960485
+    "p50_ms": 40.91037249600049,
+    "p95_ms": 47.6035489460628,
+    "p99_ms": 51.30890733300475,
+    "max_ms": 60.99406500288751
   },
+  "registered_version": "1.0.0+a8185152",
   "selection_table": [
     {
       "model": "lightgbm",
-      "cv_roc_auc": 0.9875285191077401,
-      "val_roc_auc": 0.9870921184186994,
-      "val_pr_auc": 0.9917074887604165,
+      "cv_roc_auc": 0.9876248033901817,
+      "val_roc_auc": 0.9871018103962503,
+      "val_pr_auc": 0.9918365442362582,
       "val_fpr_at_recall85": 0.013422818791946308,
       "val_recall": 0.9733508082131935,
-      "val_fpr": 0.09917971662938106,
+      "val_fpr": 0.09843400447427293,
       "meets": true
     },
     {
       "model": "logreg",
-      "cv_roc_auc": 0.9831027516978624,
-      "val_roc_auc": 0.9823489541948995,
-      "val_pr_auc": 0.9887313169977536,
-      "val_fpr_at_recall85": 0.024235645041014168,
-      "val_recall": 0.9646133682830931,
+      "cv_roc_auc": 0.9831269684614856,
+      "val_roc_auc": 0.9826582015794504,
+      "val_pr_auc": 0.9888864177390344,
+      "val_fpr_at_recall85": 0.02348993288590604,
+      "val_recall": 0.9659239842726082,
       "val_fpr": 0.09992542878448919,
       "meets": true
     },
     {
       "model": "linear_svm",
-      "cv_roc_auc": 0.9831973936131083,
-      "val_roc_auc": 0.9822909652199722,
-      "val_pr_auc": 0.9887118825402121,
-      "val_fpr_at_recall85": 0.024235645041014168,
-      "val_recall": 0.9646133682830931,
-      "val_fpr": 0.09917971662938106,
+      "cv_roc_auc": 0.983214183739405,
+      "val_roc_auc": 0.9826128366088959,
+      "val_pr_auc": 0.9888727503255593,
+      "val_fpr_at_recall85": 0.023862788963460103,
+      "val_recall": 0.9648318042813455,
+      "val_fpr": 0.09992542878448919,
       "meets": true
     },
     {
@@ -661,12 +662,5 @@
       "meets": true
     }
   ],
-  "selected": "lightgbm",
-  "latency_with_explanation": {
-    "n": 300,
-    "p50_ms": 39.47264849921339,
-    "p95_ms": 47.555534753337284,
-    "p99_ms": 54.55857639128225,
-    "max_ms": 58.49758499971358
-  }
+  "selected": "lightgbm"
 }

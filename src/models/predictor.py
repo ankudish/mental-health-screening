@@ -13,7 +13,7 @@ import pandas as pd
 
 from src.data.cleaning import clean_text, is_informative
 from src.features.build import enrich_one, model_features_from_enriched
-from src.features.lexicon import load_lexicon
+from src.features.lexicon import lexicon_info, load_lexicon
 
 
 class ModelIntegrityError(RuntimeError):
@@ -72,6 +72,12 @@ class Predictor:
                 actual = _sha256(model_dir / fname)
                 if actual != expected:
                     raise ModelIntegrityError(f"checksum mismatch for {fname}")
+        if verify and card.get("lexicon"):  # lex_* features must be computed with the training lexicon
+            current = lexicon_info()
+            if current["sha256"] != card["lexicon"]["sha256"]:
+                raise ModelIntegrityError(
+                    f"model was trained with lexicon {card['lexicon']['version']}, but "
+                    f"data/external holds {current['version']}: re-run ETL and retrain before serving")
         disorder = joblib.load(model_dir / "disorder_classifier.joblib")
         for key in ("pipeline", "threshold", "version", "numeric_features"):
             if key not in disorder:

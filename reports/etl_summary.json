@@ -22,8 +22,8 @@
     "feature_store_offline": 49394,
     "raw": 50604,
     "enriched": 49394,
-    "features": 49394,
-    "cleaned": 49394
+    "cleaned": 49394,
+    "features": 49394
   },
   "split_balance": [
     {
@@ -145,5 +145,5 @@
     "lex_anxiety",
     "lex_suicidal"
   ],
-  "elapsed_sec": 74.2
+  "elapsed_sec": 63.3
 }

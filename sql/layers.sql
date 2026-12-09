@@ -118,7 +118,7 @@ INSERT INTO feature_store.feature_registry(feature_name, feature_view, dtype, de
  ('neg_emotion_ratio','text_features','real','Share of negative-emotion words','text'),
  ('pos_emotion_ratio','text_features','real','Share of positive-emotion words','text'),
  ('has_suicidal_kw','text_features','real','1 if a suicidal-ideation key phrase is present','text'),
- ('lex_depression','text_features','real','Share of tokens in the Wikipedia-scraped depression lexicon','web scraping'),
- ('lex_anxiety','text_features','real','Share of tokens in the Wikipedia-scraped anxiety lexicon','web scraping'),
- ('lex_suicidal','text_features','real','Share of tokens in the Wikipedia-scraped suicide lexicon','web scraping')
+ ('lex_depression','text_features','real','Share of tokens in the NIMH/MedlinePlus-scraped depression lexicon','web scraping'),
+ ('lex_anxiety','text_features','real','Share of tokens in the NIMH/MedlinePlus-scraped anxiety lexicon','web scraping'),
+ ('lex_suicidal','text_features','real','Share of tokens in the NIMH/MedlinePlus-scraped suicide lexicon','web scraping')
 ON CONFLICT (feature_name) DO UPDATE SET description = EXCLUDED.description, source = EXCLUDED.source;

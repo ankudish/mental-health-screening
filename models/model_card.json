@@ -1,6 +1,6 @@
 {
   "model_version": "1.0.0",
-  "created_at": "2026-12-04T19:49:41+00:00",
+  "created_at": "2026-12-09T11:38:34+00:00",
   "task": "binary: mental-disorder signal (Anxiety/Depression/Suicidal) vs Normal; + 4-class condition head",
   "algorithm": "lightgbm",
   "best_params": {
@@ -11,47 +11,47 @@
     "clf__learning_rate": 0.1,
     "clf__colsample_bytree": 0.5
   },
-  "threshold": 0.2693213567990929,
+  "threshold": 0.2465479028945777,
   "threshold_rule": "max recall s.t. FPR<=0.10",
   "metrics": {
     "val": {
-      "roc_auc": 0.9870921184186994,
-      "pr_auc": 0.9917074887604165,
+      "roc_auc": 0.9871018103962503,
+      "pr_auc": 0.9918365442362582,
       "recall": 0.9733508082131935,
-      "fpr": 0.09917971662938106,
-      "precision": 0.9436679373146971,
-      "f1": 0.9582795698924731,
+      "fpr": 0.09843400447427293,
+      "precision": 0.9440677966101695,
+      "f1": 0.9584856958485696,
       "meets_requirements": true
     },
     "test": {
-      "roc_auc": 0.9887235052378951,
-      "pr_auc": 0.9934455718509584,
-      "recall": 0.9709606986899564,
-      "fpr": 0.08240119313944817,
-      "precision": 0.952656383890317,
-      "f1": 0.9617214532871973,
+      "roc_auc": 0.9884057634757349,
+      "pr_auc": 0.9933494272521647,
+      "recall": 0.9722707423580786,
+      "fpr": 0.08799403430275914,
+      "precision": 0.9496694391128172,
+      "f1": 0.9608371992663718,
       "meets_requirements": true
     },
     "external": {
-      "roc_auc": 0.9661268643773847,
-      "pr_auc": 0.9869524257314406,
-      "recall": 0.9811827956989247,
-      "fpr": 0.33064516129032256,
-      "precision": 0.8990147783251231,
-      "f1": 0.9383033419023136,
+      "roc_auc": 0.969134798820673,
+      "pr_auc": 0.9883056537354048,
+      "recall": 0.9825268817204301,
+      "fpr": 0.32661290322580644,
+      "precision": 0.9002463054187192,
+      "f1": 0.9395886889460154,
       "meets_requirements": false
     }
   },
   "external_recalibrated": {
-    "threshold": 0.8824275845213002,
-    "recall": 0.9164345403899722,
+    "threshold": 0.827116013410135,
+    "recall": 0.9331476323119777,
     "fpr": 0.1092436974789916,
     "meets_requirements": true
   },
   "note": "On a new target domain re-select the threshold on labelled target data (see external_recalibrated).",
   "artifacts": {
-    "disorder_classifier.joblib": "ca75ccf0bf34aa961c228ec56c54fa98379d6ac0264c3316c023c210a07c6cf3",
-    "condition_classifier.joblib": "97e036e1d351984aa3f57bb24976a19dedb054576c0d99066e3ad6dc94829af7"
+    "disorder_classifier.joblib": "a818515286b9857c6e637363c9d7ac4b2b2cff25eb6a10a2d8bcb0e1e200a259",
+    "condition_classifier.joblib": "e7838f4bf5be43ee0806fd65cb50bb2cd13c0caff700c3eee05c448b3305cf8a"
   },
   "runtime": {
     "python": "3.12.12",
@@ -67,18 +67,16 @@
     "train": 33880,
     "val": 7260
   },
+  "lexicon": {
+    "version": "2026.12.09-f30475f7",
+    "sha256": "f30475f7f2d9cc4848751983c25c63b685aac29df4244669f512c0fc0396492b",
+    "scraped_at": "2026-12-09T11:09:53+00:00"
+  },
   "latency_ms": {
     "n": 300,
-    "p50_ms": 12.35727850053081,
-    "p95_ms": 24.917473900677585,
-    "p99_ms": 40.01906465873607,
-    "max_ms": 149.55929099960485
-  },
-  "latency_ms_with_explanation": {
-    "n": 300,
-    "p50_ms": 39.47264849921339,
-    "p95_ms": 47.555534753337284,
-    "p99_ms": 54.55857639128225,
-    "max_ms": 58.49758499971358
+    "p50_ms": 40.91037249600049,
+    "p95_ms": 47.6035489460628,
+    "p99_ms": 51.30890733300475,
+    "max_ms": 60.99406500288751
   }
 }

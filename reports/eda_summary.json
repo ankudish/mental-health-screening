@@ -266,36 +266,36 @@
     },
     "lex_depression": {
       "count": 49394.0,
-      "mean": 0.0069,
-      "std": 0.0237,
+      "mean": 0.0169,
+      "std": 0.0321,
       "min": 0.0,
       "25%": 0.0,
-      "50%": 0.0,
-      "75%": 0.0051,
+      "50%": 0.0053,
+      "75%": 0.023,
       "max": 1.0,
-      "skew": 11.494
+      "skew": 5.959
     },
     "lex_anxiety": {
       "count": 49394.0,
-      "mean": 0.0099,
-      "std": 0.0248,
+      "mean": 0.0138,
+      "std": 0.027,
       "min": 0.0,
       "25%": 0.0,
       "50%": 0.0,
-      "75%": 0.011,
-      "max": 0.6667,
-      "skew": 6.57
+      "75%": 0.0189,
+      "max": 0.5,
+      "skew": 5.244
     },
     "lex_suicidal": {
       "count": 49394.0,
-      "mean": 0.0103,
-      "std": 0.0237,
+      "mean": 0.0174,
+      "std": 0.0305,
       "min": 0.0,
       "25%": 0.0,
-      "50%": 0.0,
-      "75%": 0.0123,
-      "max": 0.75,
-      "skew": 5.94
+      "50%": 0.0056,
+      "75%": 0.0247,
+      "max": 0.6667,
+      "skew": 4.673
     }
   },
   "outliers": {
@@ -311,12 +311,12 @@
       "n_chars": 0.6587,
       "type_token_ratio": -0.6374,
       "n_sentences": 0.5509,
+      "lex_suicidal": 0.4498,
       "neg_emotion_ratio": 0.4458,
       "absolutist_ratio": 0.4117,
-      "lex_suicidal": 0.4051,
+      "lex_depression": 0.3952,
       "first_person_sg_ratio": 0.3904,
-      "lex_depression": 0.3472,
-      "lex_anxiety": 0.3467,
+      "lex_anxiety": 0.3651,
       "has_suicidal_kw": 0.3356,
       "negation_ratio": 0.3323,
       "question_count": 0.1842,
@@ -421,15 +421,15 @@
       "p_value": 0.0
     },
     "lex_depression": {
-      "H": 8122.5,
+      "H": 8900.5,
       "p_value": 0.0
     },
     "lex_anxiety": {
-      "H": 8724.2,
+      "H": 9159.2,
       "p_value": 0.0
     },
     "lex_suicidal": {
-      "H": 11084.1,
+      "H": 11551.5,
       "p_value": 0.0
     }
   },

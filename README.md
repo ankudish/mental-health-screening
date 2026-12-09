@@ -37,7 +37,7 @@
 | Слой | Технологии | Где в коде |
 |---|---|---|
 | Источники | Kaggle CSV (обучение); новые запросы из МИС, анкет и чата (JSON) | `data/raw`, `api/`, `streaming/` |
-| Обогащение | лексикон состояний (веб-скрейпинг Wikipedia, офлайн) | `src/features/lexicon.py` |
+| Обогащение | лексикон состояний: веб-скрейпинг NIMH + MedlinePlus (гос. источники США, public domain), офлайн, с версией | `src/features/lexicon.py`, `data/external/` |
 | Слои данных | PostgreSQL 16: `raw` → `cleaned` → `enriched` → `features` | `sql/schema.sql`, `sql/layers.sql`, `src/etl_pipeline.py` |
 | Feature Store | offline: PostgreSQL (backfill, point-in-time); online: Redis; Python API | `src/feature_store/`, `sql/layers.sql` |
 | ML | scikit-learn, LightGBM: LogReg / Linear SVM / LightGBM / MLP, RandomizedSearchCV | `src/models/`, `notebooks/02-04` |
@@ -127,7 +127,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 docker compose up -d postgres redis kafka kafka-init
-python -m src.features.lexicon          # (необязательно) заново собрать лексикон с Wikipedia
+python -m src.features.lexicon          # (необязательно) заново собрать лексикон с NIMH и MedlinePlus
 python -m src.etl_pipeline              # слои данных + Feature Store
 python -m src.data.eda                  # EDA: графики в docs/figures, сводка в reports/eda_summary.json
 python -m src.models.train --stage all  # baseline -> сравнение -> подбор (~40 мин) -> финальная модель
@@ -138,6 +138,23 @@ python -m streaming.consumer & python -m streaming.producer --split external --l
 ```
 
 Ноутбуки: `python notebooks/build_notebooks.py && jupyter nbconvert --to notebook --execute --inplace notebooks/0*.ipynb`
+
+#### Обновление лексикона (обогащение)
+
+Лексикон `data/external/condition_lexicon.json` собирается веб-скрейпингом страниц NIMH и MedlinePlus
+(сводки MedlinePlus берутся через официальный веб-сервис NLM). Он хранится в git с версией (дата + sha256),
+поэтому ETL и обучение работают без интернета. Обновлять его нужно раз в квартал или при изменении страниц-источников:
+
+```bash
+docker compose --profile jobs run lexicon   # пересобрать; скрипт покажет, сколько слов добавлено и удалено
+docker compose --profile jobs run etl       # пересчитать lex_* в слоях enriched/features и в Feature Store
+python -m src.models.train --stage all      # переобучить; версия лексикона попадёт в model_card.json
+python -m src.experiments.hypotheses        # сравнить с текущей моделью (H3, метрики на test/external)
+# если новая модель не хуже: python -m src.models.registry, затем POST /model/reload
+```
+
+Если лексикон заменён, а модель не переобучена, API откажется её загружать (`ModelIntegrityError`): признаки `lex_*`
+должны считаться тем же словарём, что и при обучении.
 
 ### 3. Тесты
 

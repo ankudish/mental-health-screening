@@ -99,8 +99,9 @@ add("Feature Store и обогащение через веб-скрейпинг"
 <h3>Online (Redis)</h3><ul><li>Материализация последних значений: <code>fs:text_features:&lt;id&gt;</code>, TTL 30 дней</li>
 <li>Python API <code>FeatureStoreClient</code>: Redis → fallback на PostgreSQL; эндпоинт <code>GET /features/{id}</code></li></ul>
 </div><div><h3>Веб-скрейпинг</h3><ul>
-<li>7 статей Wikipedia о депрессии, тревожных расстройствах и суицидальных мыслях (requests + BeautifulSoup)</li>
-<li>Log-odds специфичности → 80 термов на состояние → <code>data/external/condition_lexicon.json</code></li>
+<li>15 страниц NIMH и MedlinePlus (гос. источники США, общественное достояние) о депрессии, тревоге и суициде: requests + BeautifulSoup, веб-сервис NLM</li>
+<li>Log-odds специфичности → 80 термов на состояние → <code>data/external/condition_lexicon.json</code> (версия + sha256)</li>
+<li>Пересборка раз в квартал / по требованию → ETL → переобучение; API проверяет версию лексикона в model card</li>
 <li>Признаки <code>lex_depression</code>, <code>lex_anxiety</code>, <code>lex_suicidal</code> — доля токенов из лексикона</li>
 <li>Психолингвистика: доля «I / me / my», абсолютистские слова, отрицания, негативные и позитивные эмоции, суицидальные фразы</li></ul></div></div>""")
 
