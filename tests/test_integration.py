@@ -1,4 +1,5 @@
 """Integration tests: need `docker compose up -d postgres redis kafka kafka-init` and the ETL run."""
+import json
 import time
 
 import pandas as pd
@@ -69,38 +70,68 @@ def test_prediction_writer_is_idempotent(engine):
         c.execute(text("DELETE FROM ml.predictions WHERE message_key = :k"), {"k": key})
 
 
-def test_kafka_end_to_end(engine, kafka_available, predictor):
-    """producer -> Kafka -> consumer group -> PostgreSQL, offsets committed after the DB write."""
+@pytest.fixture
+def kafka_sandbox(settings, kafka_available):
+    """Throw-away topics and consumer group for one test run.
+
+    The test must not touch the production topics: messages sent there would also be scored by the running
+    consumer group and land in ml.predictions as if they were real. Topics, group and rows are removed after."""
+    import dataclasses
     import uuid
+    from types import SimpleNamespace
 
-    from confluent_kafka import Consumer
+    from confluent_kafka.admin import AdminClient, NewTopic
 
-    from src.config import get_settings
+    tag = uuid.uuid4().hex[:8]
+    topics = [f"it.{tag}.priority", f"it.{tag}.standard"]
+    group = f"it-group-{tag}"
+    admin = AdminClient({"bootstrap.servers": settings.kafka_bootstrap})
+    for fut in admin.create_topics([NewTopic(t, num_partitions=1, replication_factor=1) for t in topics]).values():
+        fut.result(15)
+    sandbox = SimpleNamespace(tag=tag, group=group, topics=topics, admin=admin, settings=dataclasses.replace(
+        settings, topic_priority=topics[0], topic_standard=topics[1], consumer_group=group))
+    try:
+        yield sandbox
+    finally:
+        for fut in admin.delete_consumer_groups([group], request_timeout=15).values():
+            try:
+                fut.result(15)
+            except Exception:  # the group was never created if the test failed before committing
+                pass
+        for fut in admin.delete_topics(topics, operation_timeout=15).values():
+            fut.result(15)
+
+
+def test_kafka_end_to_end(engine, kafka_sandbox, predictor):
+    """producer (model routing) -> Kafka -> consumer group -> PostgreSQL, offsets committed after the DB write.
+    Runs on its own temporary topics and group (kafka_sandbox) and cleans up after itself."""
+    from confluent_kafka import Consumer, TopicPartition
+
     from src.monitoring.prediction_store import PredictionWriter
     from streaming.common import make_message
     from streaming.consumer import consumer_config, process_batch
     from streaming.producer import AnamnesisProducer
 
-    s = get_settings()
-    p = AnamnesisProducer()
-    tag = uuid.uuid4().hex[:8]
+    s, tag = kafka_sandbox.settings, kafka_sandbox.tag
+    p = AnamnesisProducer(settings=s, predictor=predictor)
     msgs = [make_message(900000 + i, f"integration {tag} I feel hopeless and tired {i}") for i in range(5)]
     for m in msgs:
-        p.send(m)
+        assert p.send(m) in kafka_sandbox.topics
     assert p.flush() == 0 and p.stats.ok == 5
 
-    cfg = consumer_config(s.kafka_bootstrap, f"it-group-{tag}")
-    c = Consumer(cfg)
-    c.subscribe([s.topic_priority, s.topic_standard])
+    c = Consumer(consumer_config(s.kafka_bootstrap, kafka_sandbox.group))
+    c.subscribe(kafka_sandbox.topics)
     got, deadline = [], time.time() + 30
-    while time.time() < deadline and len([m for m in got if tag.encode() in (m.value() or b"")]) < 5:
+    while time.time() < deadline and len(got) < 5:
         got += [m for m in c.consume(50, timeout=1.0) if not m.error()]
-    mine = [m for m in got if tag.encode() in m.value()]
-    assert len(mine) == 5
-    res = process_batch(mine, predictor, PredictionWriter(engine), "it")
-    c.commit(asynchronous=False)
-    committed = c.committed([__import__("confluent_kafka").TopicPartition(mine[0].topic(), mine[0].partition())])
-    c.close()
-    assert res["written"] == 5 and committed[0].offset > mine[0].offset()
-    with engine.begin() as conn:
-        conn.execute(text("DELETE FROM ml.predictions WHERE consumer_id = 'it' AND entity_id >= 900000"))
+    try:
+        assert len(got) == 5 and all(tag.encode() in m.value() for m in got)
+        assert all(json.loads(m.value())["routing"]["method"] == "model" for m in got)
+        res = process_batch(got, predictor, PredictionWriter(engine), "it")
+        c.commit(asynchronous=False)
+        committed = c.committed([TopicPartition(got[0].topic(), got[0].partition())])
+        assert res["written"] == 5 and committed[0].offset > got[0].offset()
+    finally:
+        c.close()
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM ml.predictions WHERE message_key LIKE :p"), {"p": f"it.{tag}.%"})

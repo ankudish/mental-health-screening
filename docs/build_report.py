@@ -22,6 +22,7 @@ base, cmp_, tun, fin = (load("experiments/baseline.json"), load("experiments/com
 hyp, ab = load("hypotheses.json"), load("ab_test.json")
 stream = load("streaming_run.json") if (R / "streaming_run.json").exists() else None
 cov = load("coverage_summary.json") if (R / "coverage_summary.json").exists() else None
+abl = load("experiments/ablation_upper_ratio.json") if (R / "experiments" / "ablation_upper_ratio.json").exists() else None
 card = json.loads((ROOT / "models" / "model_card.json").read_text())
 rt = card["routing"]  # Kafka priority routing (src.models.routing)
 
@@ -116,6 +117,7 @@ hyp_rows = [
 ]
 RC = fin["external_recalibrated"]
 drift = json.loads((R / "drift_report.json").read_text()) if (R / "drift_report.json").exists() else []
+psi_len = next((d["psi"] for d in drift if d["feature"] == "log_n_words"), 0)
 drift_rows = [[d["feature"], f(d["psi"], 3), d["status"]] for d in sorted(drift, key=lambda d: -d["psi"])[:5]]
 ext_len = {"train": 11, "external": 28}
 abs_ = ab["offline_simulation_test"]
@@ -123,9 +125,16 @@ AB_SS = [[f"+{int(s['mde'] * 100)} п.п.", s["texts_per_arm"]] for s in ab["sam
 ss_rows = [[f"+{int(s['mde'] * 100)} п.п.", s["positives_per_arm"], s["texts_per_arm"]] for s in ab["sample_size"]]
 top = fin.get("top_terms_logreg", {"disorder": [], "normal": []})
 
+upper_html = ""
+if abl:
+    dd = abl["diff_ablated_minus_full"]
+    upper_html = (f" Признак <code>upper_ratio</code> оставлен, хотя его связь с целевой слабая (ρ = {eda['correlations']['target_spearman']['upper_ratio']:.2f}): "
+                  f"эксперимент с его удалением (<code>src/experiments/ablation.py</code>, тот же LightGBM) снижает ROC-AUC на test на "
+                  f"{abs(dd['test']['roc_auc']['diff']):.3f}, а на external — на {abs(dd['external']['roc_auc']['diff']):.3f} (95 % ДИ не включает 0); "
+                  f"после перекалибровки порога на external без него FPR = {f(abl['ablated']['external_recalibrated']['fpr'])} — требования не выполняются.")
 stream_html = ""
 if stream:
-    stream_html = (f"<p>Проверка на живой инфраструктуре: producer отправил <b>{stream['produced']['sent']}</b> сообщений "
+    stream_html = (f"<p>Проверка на живой инфраструктуре: producer отправил <b>{stream['produced']['sent']}</b> сообщений из external, тему выбирала модель "
                    f"(priority: {stream['produced']['by_topic'].get('anamnesis.incoming.priority', 0)}, standard: "
                    f"{stream['produced']['by_topic'].get('anamnesis.incoming.standard', 0)}, ошибок доставки: {stream['produced']['failed']}). "
                    f"Два экземпляра consumer в одной группе записали <b>{stream['db']['rows']}</b> предсказаний "
@@ -222,7 +231,7 @@ def build_html() -> str:
     ["Возможность объяснения результатов классификации", "в каждом ответе API — топ-5 признаков с вкладом в решение (TreeSHAP для LightGBM); значения психолингвистических признаков; глобальная важность термов"],
     ["Защита персональных и медицинских данных", "текст анамнеза не сохраняется; доступ по ключу <code>X-API-Key</code>; идентификатор пациента псевдонимизируется (HMAC-SHA256); обработка только внутри контура — без внешних сервисов"],
     ["Возможность повторного обучения модели при поступлении новых данных", "воспроизводимый пайплайн ETL → обучение → реестр моделей <code>ml.model_registry</code> → горячая замена модели <code>POST /model/reload</code>"],
-    ["Сохранение результатов обработки для последующего анализа при наличии соответствующего разрешения", "результат записывается в <code>ml.predictions</code> только при <code>consent_to_store = true</code> (по умолчанию — не сохраняется)"],
+    ["Сохранение результатов обработки для последующего анализа при наличии соответствующего разрешения", "синхронный канал (<code>/predict</code>): результат записывается в <code>ml.predictions</code> только при <code>consent_to_store = true</code> (по умолчанию — не сохраняется); асинхронный канал (<code>/anamnesis</code>): результат сохраняется всегда — это очередь специалиста; в обоих случаях без текста и с псевдонимом пациента"],
     ["Возможность интеграции с внешними информационными системами здравоохранения", "REST API (OpenAPI/Swagger) для МИС и ЭМК; асинхронная интеграция через Kafka-топики; контейнеры Docker"],
 ])}
 
@@ -237,7 +246,7 @@ def build_html() -> str:
     ["FR&#8209;06", "Рассчитывать вероятность принадлежности к целевому классу", "<code>disorder_probability</code> (калибровка проверена на test)"],
     ["FR&#8209;07", "Возвращать результат классификации через API", "JSON-ответ FastAPI; для асинхронного канала — <code>GET /anamnesis/{key}</code> (результат из <code>ml.predictions</code>)"],
     ["FR&#8209;08", "Предоставлять объяснение наиболее значимых признаков предсказания", "поле <code>explanation</code>: признак, вклад, направление"],
-    ["FR&#8209;09", "Сохранять техническую информацию о запросах и результатах при соблюдении требований конфиденциальности", "метрики Prometheus (без содержимого); результаты — только с согласия, без текста, с псевдонимом пациента"],
+    ["FR&#8209;09", "Сохранять техническую информацию о запросах и результатах при соблюдении требований конфиденциальности", "метрики Prometheus (без содержимого); результаты <code>/predict</code> — только с согласия, результаты <code>/anamnesis</code> — как очередь специалиста; без текста, с псевдонимом пациента"],
     ["FR&#8209;10", "Обеспечивать возможность обновления и повторного обучения модели", "<code>src.etl_pipeline</code> → <code>src.models.train</code> → <code>ml.model_registry</code> → <code>POST /model/reload</code>"],
 ])}
 
@@ -247,7 +256,7 @@ def build_html() -> str:
     ["Надежность", "Корректная обработка ошибок и некорректных запросов", "HTTP 422/401/503 вместо сбоев; при недоступности Redis или БД скоринг продолжает работать; в Kafka — commit смещения только после записи, повтор, DLQ"],
     ["Масштабируемость", "Возможность увеличения количества обрабатываемых запросов", "API без состояния (несколько воркеров и реплик); consumer group с партициями Kafka"],
     ["Безопасность", "Защита медицинских данных и ограничение доступа", "ключ <code>X-API-Key</code>; секреты в <code>.env</code> (не в git); сервисы во внутренней сети Docker"],
-    ["Конфиденциальность", "Минимизация хранения персональной информации, обезличивание данных", "текст не хранится; псевдонимизация ID; хранение результатов только с согласия"],
+    ["Конфиденциальность", "Минимизация хранения персональной информации, обезличивание данных", "текст не хранится; псевдонимизация ID; результаты <code>/predict</code> — только с согласия, <code>/anamnesis</code> — только оценка для очереди специалиста"],
     ["Поддерживаемость", "Модульная архитектура, возможность замены ML-модели", "модули data / features / models / api / streaming; единый интерфейс <code>Predictor</code>; горячая замена модели"],
     ["Интерпретируемость", "Возможность объяснения предсказаний", "вклады признаков в каждом ответе (FR-08)"],
     ["Воспроизводимость", "Фиксация версий данных, библиотек и обученных моделей", "закреплённые версии в <code>requirements.txt</code>; seed и детерминированный сплит; <code>model_card.json</code> с sha256 и версиями; реестр моделей"],
@@ -271,7 +280,7 @@ def build_html() -> str:
 <li>Тексты постов достаточно близки по содержанию к жалобам и описаниям состояния из анамнеза, чтобы использоваться для обучения прототипа.</li>
 <li>Метка Normal означает отсутствие признаков расстройства; Anxiety, Depression и Suicidal объединены в класс «признаки есть».</li>
 <li>В датасете нет временных меток, поэтому для демонстрации Feature Store время события синтезировано детерминированно (2024 год).</li>
-<li>Пациент даёт согласие на обработку данных; сохранение результатов — только при отдельном разрешении.</li>
+<li>Пациент даёт согласие на обработку данных. В синхронном канале результат сохраняется только при отдельном разрешении; в асинхронном канале сохранение оценки (без текста, с псевдонимом) — часть самой услуги: без него нет очереди специалиста.</li>
 <li>Перед внедрением в новом учреждении будет размеченная выборка для перекалибровки порога и A/B-теста.</li>
 </ul></div></div>
 
@@ -279,7 +288,7 @@ def build_html() -> str:
 {img("/" + str(ROOT / "docs" / "architecture.png"), "100%", "Рис. 1. Архитектура системы: источники → обработка → хранилища → ML → сервинг → мониторинг")}
 {table(["Компонент", "Технология", "Назначение"], [
     ["Источники", "CSV (Kaggle); новые запросы из МИС, анкет и чата", "размеченные тексты для обучения; новые тексты анамнеза (JSON) для оценки"],
-    ["ETL", "Python, pandas, SQLAlchemy", "загрузка в raw, очистка, дедупликация, удаление утечки, признаки и лексикон (<code>src/etl_pipeline.py</code>)"],
+    ["ETL", "Python, pandas, SQLAlchemy", "загрузка в raw, очистка, дедупликация, удаление утечки, расчёт признаков (<code>src/etl_pipeline.py</code>); лексикон ETL не собирает, а берёт готовый файл — его собирает отдельная задача <code>lexicon</code>"],
     ["Хранилище слоёв", "PostgreSQL 16", "схемы <code>raw</code>, <code>cleaned</code>, <code>enriched</code>, <code>features</code>; SQL-функция сплита"],
     ["Feature Store", "PostgreSQL (offline) + Redis (online)", "те же 13 числовых признаков, что у модели; backfill по месяцам; point-in-time; материализация; Python-клиент с fallback"],
     ["Обучение и оценка", "scikit-learn 1.5, LightGBM 4.5", "4 алгоритма, RandomizedSearchCV, порог на val, bootstrap-ДИ, гипотезы, A/B"],
@@ -287,7 +296,7 @@ def build_html() -> str:
     ["Артефакты и реестр", "joblib, model_card.json, <code>ml.model_registry</code>", "версии, метрики, sha256 и версии библиотек; активная версия; горячая замена через <code>POST /model/reload</code>"],
     ["Стриминг", "Kafka 3.8 (KRaft), confluent-kafka", "идемпотентный producer с маршрутизацией; одна consumer group из 2 экземпляров с ручным commit; DLQ"],
     ["Мониторинг", "Prometheus + alert rules; PSI", "латентность, ошибки, доля положительных, распределение вероятностей; дрейф признаков"],
-    ["Развёртывание", "Docker, Docker Compose", "postgres, redis, kafka, api, consumer (2 экземпляра), prometheus; job-профиль: etl, producer, drift-monitor"],
+    ["Развёртывание", "Docker, Docker Compose", "postgres, redis, kafka, api, consumer (2 экземпляра), prometheus; профиль jobs: etl, lexicon, producer, drift-monitor; профиль tools: Kafka UI (только чтение)"],
 ])}
 <p><b>Два канала приёма анамнеза.</b> Они решают разные задачи и работают на одной модели.</p>
 {table(["", "Синхронный: REST API", "Асинхронный: Kafka"], [
@@ -323,8 +332,8 @@ def build_html() -> str:
 абсолютистские слова ({eda['correlations']['target_spearman']['absolutist_ratio']:.2f}), суицидальный лексикон ({eda['correlations']['target_spearman']['lex_suicidal']:.2f})
 и местоимения 1-го лица ({eda['correlations']['target_spearman']['first_person_sg_ratio']:.2f}). Тест Краскела–Уоллиса показывает различие всех
 признаков между классами (p &lt; 0.001). Сильно коррелированы <code>n_chars</code> и <code>n_words</code> (0.997), поэтому в слой features вошёл только
-<code>log_n_words</code>. Не связанные с целевой <code>url_count</code>, <code>exclaim_count</code>, <code>first_person_pl_ratio</code> и избыточный <code>n_sentences</code> исключены.
-В итоге отобраны 13 числовых признаков.</p>
+<code>log_n_words</code>. Слабо связанные с целевой <code>url_count</code>, <code>exclaim_count</code>, <code>question_count</code>, <code>first_person_pl_ratio</code>,
+<code>other_person_ratio</code> и избыточный <code>n_sentences</code> исключены. В итоге отобраны 13 числовых признаков.{upper_html}</p>
 
 <h3>5.3 Проблемы данных и решения</h3>
 {table(["Проблема", "Решение", "Результат"], [
@@ -410,7 +419,7 @@ p95 латентности &lt; 300 мс, доля 5xx &lt; 1 %. Длитель�
 (min FPR при Recall ≥ 0.90; правило с бюджетом FPR ≤ 0.10 на такой маленькой выборке дало на второй половине FPR {f(RC['val_rule_on_eval']['fpr'])}),
 на второй половине даёт Recall {f(RC['eval']['recall'])} и FPR {f(RC['eval']['fpr'])} — требования выполнены (H6). Верхняя граница ДИ FPR
 ({f(RC['eval']['ci95']['fpr']['ci95'][1])}) показывает, что для продакшена калибровочная выборка нужна больше (≥ 500 Normal).
-PSI-монитор дрейфа на этих данных сам поднимает тревогу по <code>log_n_words</code> (PSI = {f(drift[0]['psi'] if drift else 0, 2)}).</div>
+PSI-монитор дрейфа на этих данных сам поднимает тревогу по <code>log_n_words</code> (PSI = {f(psi_len, 2)}).</div>
 <div class="two">{img("final_confusion_test.png", "74%", "Рис. 7. Матрица ошибок на test (истинный класс × решение)")}{img("final_confusion_external.png", "74%", "Рис. 8. Матрица ошибок на external")}</div>
 <p><b>Анализ ошибок.</b> Доля текстов, распознанных как расстройство: Suicidal — {pct(byclass['Suicidal']['detected_as_disorder'])},
 Depression — {pct(byclass['Depression']['detected_as_disorder'])}, Anxiety — {pct(byclass['Anxiety']['detected_as_disorder'])};
@@ -425,7 +434,7 @@ Suicidal {f(cond['test']['Suicidal']['f1-score'], 2)}. Основная пута
 <p><b>Подготовка к развёртыванию.</b> Артефакты: <code>models/disorder_classifier.joblib</code>, <code>condition_classifier.joblib</code> и <code>model_card.json</code>
 (гиперпараметры, порог, метрики, sha256, версии Python {card['runtime']['python']}, scikit-learn {card['runtime']['scikit-learn']}, LightGBM {card['runtime']['lightgbm']}).
 <code>Predictor.load</code> сверяет sha256, проверяет состав бандла и выполняет self-check. Окружение зафиксировано в <code>requirements.txt</code> и Docker-образе.
-<b>Латентность</b> полного пути «очистка → признаки → модель» на одном тексте: p50 {f(lat['p50_ms'], 1)} мс, p95 {f(lat['p95_ms'], 1)} мс, p99 {f(lat['p99_ms'], 1)} мс; вместе с расчётом объяснения (TreeSHAP) — p50 {f(latx['p50_ms'], 1)} мс, p95 {f(latx['p95_ms'], 1)} мс. Требование &lt; 300 мс выполнено с большим запасом.</p>
+<b>Латентность</b> полного пути «очистка → признаки → модель → объяснение (TreeSHAP)» на одном тексте: p50 {f(lat['p50_ms'], 1)} мс, p95 {f(lat['p95_ms'], 1)} мс, p99 {f(lat['p99_ms'], 1)} мс (300 текстов test). Требование &lt; 300 мс выполнено с большим запасом.</p>
 <p><b>Объяснение предсказания (FR-08).</b> Для LightGBM вклады признаков считаются методом TreeSHAP (<code>pred_contrib</code>), для линейной модели — как вес × значение признака. В ответ API попадают 5 признаков с наибольшим по модулю вкладом: название (терм TF-IDF или психолингвистический признак), величина вклада и направление («к расстройству» или «к норме»). Это позволяет специалисту увидеть, какие слова и характеристики текста повлияли на оценку.</p>
 <p><b>Повторное обучение (FR-10).</b> Новые размеченные данные проходят тот же ETL, затем <code>python -m src.models.train --stage final</code> обучает модель, записывает артефакты с sha256 и регистрирует версию в <code>ml.model_registry</code>. Сервис подхватывает новую модель без перезапуска через <code>POST /model/reload</code>; если новая модель не прошла проверку целостности, продолжает работать прежняя.</p>
 
@@ -438,7 +447,7 @@ FPR {f(abs_['B']['fpr'])} (n = {abs_['B']['n']}). Z-тест прироста Re
 ({'выполнена' if abs_['fpr_noninferiority']['non_inferior'] else 'не доказана'}). Объёма test для детекции небольших приростов не хватает,
 что согласуется с расчётом мощности. Поэтому решение о раскатке принимается по онлайн-тесту с рассчитанным объёмом.</p>
 <h3>7.6 Инфраструктура: API, стриминг, мониторинг, тесты</h3>
-<p><b>REST API</b> (FastAPI): <code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/model/reload</code>, <code>/anamnesis</code> (приём в Kafka) и <code>/anamnesis/{{key}}</code> (результат), <code>/health</code>, <code>/metrics</code>. Доступ ко всем эндпоинтам, кроме <code>/health</code> и <code>/metrics</code>, — по заголовку <code>X-API-Key</code>. Текст анамнеза не сохраняется; результат пишется в журнал только при <code>consent_to_store = true</code>, а идентификатор пациента заменяется псевдонимом (HMAC-SHA256 с секретной солью).
+<p><b>REST API</b> (FastAPI): <code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/model/reload</code>, <code>/anamnesis</code> (приём в Kafka) и <code>/anamnesis/{{key}}</code> (результат), <code>/health</code>, <code>/metrics</code>. Доступ ко всем эндпоинтам, кроме <code>/health</code> и <code>/metrics</code>, — по заголовку <code>X-API-Key</code>. Текст анамнеза не сохраняется. Результат <code>/predict</code> пишется в журнал только при <code>consent_to_store = true</code>; результат <code>/anamnesis</code> сохраняется всегда, потому что это очередь специалиста. Идентификатор пациента заменяется псевдонимом (HMAC-SHA256 с секретной солью).
 Pydantic-валидация (3–20 000 символов, наличие букв, <code>patient_id</code> ≥ 0, батч ≤ 100); дисклеймер «не диагноз»; уровень риска (Suicidal или p ≥ 0.9 → high).
 <b>Kafka</b>: тему (priority / standard) выбирает модель: priority, если есть сигнал расстройства и P(Suicidal) ≥ {rt['priority_threshold']:.2f}
 (порог подобран на val так, чтобы в priority попадало не более {pct(rt['max_priority_share'])} потока). На test это находит {pct(rt['eval']['test']['model']['recall_suicidal'])}
@@ -458,7 +467,7 @@ Alert rules: p95 &gt; 300 мс, сдвиг доли положительных �
 На независимом external при перенесённом пороге FPR вырос до {f(X['fpr'])} из-за сдвига домена (длина текстов). Это обнаружено и объяснено,
 мониторинг дрейфа его ловит, а перекалибровка порога на данных целевого домена возвращает метрики в требования
 (Recall {f(RC['eval']['recall'])}, FPR {f(RC['eval']['fpr'])}). Латентность p95 — {f(lat['p95_ms'], 1)} мс при лимите 300 мс.
-Выполнены проектные требования: объяснение каждого предсказания, защита данных (ключ доступа, псевдонимизация, хранение только с согласия), повторное обучение с реестром моделей и горячей заменой, интеграция через REST API и Kafka. Реализованы слои данных в PostgreSQL, Feature Store (PostgreSQL + Redis) с обогащением через веб-скрейпинг, REST API, потоковая обработка
+Выполнены проектные требования: объяснение каждого предсказания, защита данных (ключ доступа, псевдонимизация, текст не хранится; результаты синхронного канала — только с согласия), повторное обучение с реестром моделей и горячей заменой, интеграция через REST API и Kafka. Реализованы слои данных в PostgreSQL, Feature Store (PostgreSQL + Redis) с обогащением через веб-скрейпинг, REST API, потоковая обработка
 в Kafka с гарантией «commit после записи», мониторинг, контейнеризация и тесты.</p>
 <p><b>Ограничения.</b> Перечислены в разделе 3.4. Главные из них: данные — англоязычные посты в соцсетях, а не клинические анамнезы; разметка шумная; сильное смещение по длине текста (длинные Normal-тексты дают большинство ложных тревог, короткие тексты с расстройством — большинство пропусков).</p>
 <p><b>Рекомендации.</b> (1) Дообучить модель на русскоязычных клинических текстах с разметкой специалистов; (2) попробовать трансформеры

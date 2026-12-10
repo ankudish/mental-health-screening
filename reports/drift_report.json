@@ -1,67 +1,80 @@
 [
  {
   "feature": "log_n_words",
-  "psi": 0.4227,
-  "status": "alert"
+  "psi": 0.4933,
+  "status": "alert",
+  "current_n": 500
  },
  {
   "feature": "avg_word_len",
-  "psi": 0.2134,
-  "status": "warning"
+  "psi": 0.2454,
+  "status": "warning",
+  "current_n": 500
  },
  {
   "feature": "type_token_ratio",
-  "psi": 0.2541,
-  "status": "alert"
+  "psi": 0.3091,
+  "status": "alert",
+  "current_n": 500
  },
  {
   "feature": "upper_ratio",
-  "psi": 0.0502,
-  "status": "ok"
+  "psi": 0.0614,
+  "status": "ok",
+  "current_n": 500
  },
  {
   "feature": "first_person_sg_ratio",
-  "psi": 0.1282,
-  "status": "warning"
+  "psi": 0.1244,
+  "status": "warning",
+  "current_n": 500
  },
  {
   "feature": "negation_ratio",
-  "psi": 0.0866,
-  "status": "ok"
+  "psi": 0.1015,
+  "status": "warning",
+  "current_n": 500
  },
  {
   "feature": "absolutist_ratio",
-  "psi": 0.0947,
-  "status": "ok"
+  "psi": 0.1068,
+  "status": "warning",
+  "current_n": 500
  },
  {
   "feature": "neg_emotion_ratio",
-  "psi": 0.0948,
-  "status": "ok"
+  "psi": 0.11,
+  "status": "warning",
+  "current_n": 500
  },
  {
   "feature": "pos_emotion_ratio",
-  "psi": 0.0537,
-  "status": "ok"
+  "psi": 0.0623,
+  "status": "ok",
+  "current_n": 500
  },
  {
   "feature": "has_suicidal_kw",
-  "psi": 0.0,
-  "status": "ok"
+  "psi": 0.0223,
+  "status": "ok",
+  "current_n": 500
  },
  {
   "feature": "lex_depression",
-  "psi": 0.0124,
-  "status": "ok"
+  "psi": 0.1342,
+  "status": "warning",
+  "current_n": 500
  },
  {
   "feature": "lex_anxiety",
-  "psi": 0.0283,
-  "status": "ok"
+  "psi": 0.1015,
+  "status": "warning",
+  "current_n": 500
  },
  {
   "feature": "lex_suicidal",
-  "psi": 0.0477,
-  "status": "ok"
+  "psi": 0.1572,
+  "status": "warning",
+  "current_n": 500
  }
 ]

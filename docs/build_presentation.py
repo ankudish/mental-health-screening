@@ -59,7 +59,7 @@ add("Проектные требования и их реализация", f"""
     ["Объяснение результатов (FR-08)", "топ-5 признаков с вкладом (TreeSHAP) в каждом ответе API"],
     ["Защита персональных и медицинских данных", "ключ <code>X-API-Key</code>; текст не хранится; псевдонимизация ID (HMAC-SHA256); всё внутри контура, без внешних сервисов"],
     ["Повторное обучение (FR-10)", "ETL → обучение → реестр <code>ml.model_registry</code> → <code>POST /model/reload</code> без перезапуска"],
-    ["Сохранение результатов с разрешения (FR-09)", "запись в <code>ml.predictions</code> только при <code>consent_to_store = true</code>"],
+    ["Сохранение результатов (FR-09)", "<code>/predict</code>: только при <code>consent_to_store = true</code>; <code>/anamnesis</code>: всегда (очередь специалиста); без текста, с псевдонимом"],
     ["Интеграция с ИС здравоохранения", "REST API (OpenAPI) и Kafka-топики; Docker Compose"],
     ["Производительность", f"p95 = {f(latx['p95_ms'], 1)} мс вместе с объяснением (лимит 300 мс)"],
 ])}
@@ -135,7 +135,7 @@ add(f"Финальная модель: {NAMES[sel]}", f"""<div class="cols"><div
 <li>Артефакты: joblib + model_card (sha256, версии), загрузка с проверкой и self-check</li></ul>
 <p class="disclaimer"><b>Сдвиг домена на external:</b> Normal-тексты там длиннее (медиана 28 слов против 11) → FPR {f(X['fpr'])} при пороге из val.
 Ранжирование сохранилось (ROC-AUC {f(X['roc_auc'])}). После перекалибровки порога на 50 % external: Recall {f(RC['eval']['recall'])}, FPR {f(RC['eval']['fpr'])} ✔.
-PSI-монитор: log_n_words = {f(drift[0]['psi'], 2) if drift else '—'} (alert).</p>
+PSI-монитор: log_n_words = {f(next((d['psi'] for d in drift if d['feature'] == 'log_n_words'), 0), 2) if drift else '—'} (alert).</p>
 </div><div class="stack">{img_tag(ROOT / "docs/figures/final_confusion_test.png", "height:62mm")}{img_tag(ROOT / "docs/figures/final_confusion_external.png", "height:62mm")}</div></div>""")
 
 ea = T["error_analysis"]
@@ -177,7 +177,7 @@ add("Развёртывание: API, Kafka, мониторинг", f"""<div cla
 <li>Одна consumer group из 2 экземпляров: ручной commit <b>после</b> транзакции в PostgreSQL, rewind при сбое, DLQ, идемпотентный sink</li>{stream_li}</ul>
 </div><div><h3>Мониторинг</h3><ul><li>Prometheus: латентность, RPS, 5xx, доля положительных, распределение вероятностей</li>
 <li>Alert rules: p95 &gt; 300 мс, сдвиг доли положительных, ошибки &gt; 1 %</li><li>PSI-дрейф признаков → <code>monitoring.drift_reports</code></li></ul>
-<h3>Docker Compose и качество</h3><ul><li>postgres, redis, kafka, api, consumer (2 экземпляра), prometheus + jobs: etl / producer / drift-monitor</li>
+<h3>Docker Compose и качество</h3><ul><li>postgres, redis, kafka, api, consumer (2 экземпляра), prometheus + jobs: etl / lexicon / producer / drift-monitor; Kafka UI (tools)</li>
 <li>{('Тесты: ' + str(cov['tests']) + ' unit + integration, покрытие ' + str(cov['total']) + ' %') if cov else 'Unit- и интеграционные тесты'}</li>
 <li>README, docs, отдельные коммиты Git под каждую задачу</li></ul></div></div>""")
 

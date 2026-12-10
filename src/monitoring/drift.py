@@ -1,7 +1,8 @@
 """Data / prediction drift monitoring with the Population Stability Index (PSI).
 
 Reference = training split of the features layer; current = features of recent production
-predictions (ml.predictions.features). Results go to monitoring.drift_reports.
+predictions (ml.predictions.features). Results go to monitoring.drift_reports and
+reports/drift_report.json (used by the PDF report).
 PSI < 0.1 ok, 0.1-0.25 warning, > 0.25 alert.
 
 Run:  python -m src.monitoring.drift [--hours 24]"""
@@ -15,6 +16,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
+from src.config import REPORTS_DIR
 from src.db import get_engine
 from src.features.build import MODEL_NUMERIC_FEATURES
 
@@ -24,6 +26,13 @@ WARN, ALERT = 0.1, 0.25
 
 def psi(reference: np.ndarray, current: np.ndarray, bins: int = 10, eps: float = 1e-4) -> float:
     reference, current = np.asarray(reference, float), np.asarray(current, float)
+    values = np.unique(reference)
+    if len(values) <= bins:  # discrete feature (e.g. a 0/1 flag): quantile bins collapse, compare value shares
+        ref = np.array([(reference == v).mean() for v in values] + [0.0])
+        cur = np.array([(current == v).mean() for v in values] + [0.0])
+        cur[-1] = 1.0 - cur[:-1].sum()  # values never seen in training
+        ref, cur = np.clip(ref, eps, None), np.clip(cur, eps, None)
+        return float(np.sum((cur - ref) * np.log(cur / ref)))
     edges = np.unique(np.quantile(reference, np.linspace(0, 1, bins + 1)))
     if len(edges) < 2:
         return 0.0
@@ -66,6 +75,9 @@ def run(hours: int = 24) -> pd.DataFrame:
         cur = pd.read_sql(f"SELECT {cols} FROM features.post_features WHERE split = 'external'", engine)
     rep = drift_report(ref, cur)
     rep.to_sql("drift_reports", engine, schema="monitoring", if_exists="append", index=False)
+    REPORTS_DIR.mkdir(exist_ok=True)
+    (REPORTS_DIR / "drift_report.json").write_text(json.dumps(
+        rep[["feature", "psi", "status", "current_n"]].to_dict(orient="records"), indent=1), encoding="utf-8")
     return rep
 
 
