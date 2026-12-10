@@ -58,7 +58,7 @@ intake = box(3, 55, 21, 20, "New requests", "new anamnesis texts\nfrom EHR / MIS
 group(30, 52, 30, 47, "2. Ingestion & processing", "proc")
 etl = box(32, 83.5, 26, 11, "ETL pipeline (Python)", "load -> clean -> dedup ->\nleakage removal -> features", "proc")
 lexb = box(32, 69, 26, 12, "Enrichment: lexicon builder", "web scraping NIMH + MedlinePlus\n(public domain) -> 3 x 80 terms\nJSON with version + sha256;\nrebuilt quarterly / on demand", "proc")
-prod = box(32, 54, 26, 12.5, "Kafka producer (API)", "POST /anamnesis -> 202;\ncontent routing: priority /\nstandard, key = entity_id,\nidempotent, retries, async", "proc")
+prod = box(32, 54, 26, 12.5, "Kafka producer (API)", "POST /anamnesis -> 202;\nmodel routing: P(Suicidal)\n-> priority / standard,\nkey = entity_id, idempotent", "proc")
 
 # --- streaming
 group(30, 3, 30, 45, "3. Streaming (Kafka, KRaft)", "proc")

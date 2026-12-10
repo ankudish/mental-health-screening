@@ -2,19 +2,37 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 
 from src.config import Settings
-from src.features.text_features import compute_features
+from src.models.routing import keyword_priority
 
 DLQ_TOPIC = "anamnesis.dlq"
+log = logging.getLogger("routing")
 
 
-def route_topic(text: str, settings: Settings) -> str:
-    """Content-based routing: texts with suicidal key phrases go to the priority topic,
-    which consumers read with priority and which can be scaled separately."""
-    return settings.topic_priority if compute_features(text, text.lower())["has_suicidal_kw"] else settings.topic_standard
+def route(text: str, settings: Settings, predictor=None) -> dict:
+    """Choose the topic of an incoming text.
+
+    With a model: priority if it sees a disorder signal and P(Suicidal) >= the threshold from the model card
+    (see src.models.routing). Without a model, or if it fails, the keyword rule is used as a fallback,
+    so intake never stops. Returns the decision with its method, so it can be audited."""
+    decision = None
+    if predictor is not None:
+        try:
+            decision = predictor.priority(text)
+        except Exception as exc:  # keep accepting messages even if scoring fails
+            log.warning("model routing failed, falling back to keywords: %s", exc)
+    if decision is None:
+        decision = {"priority": keyword_priority(text), "method": "keywords"}
+    decision["topic"] = settings.topic_priority if decision["priority"] else settings.topic_standard
+    return decision
+
+
+def route_topic(text: str, settings: Settings, predictor=None) -> str:
+    return route(text, settings, predictor)["topic"]
 
 
 def make_message(entity_id: int | str, text: str, source: str = "db_replay", true_label: str | None = None) -> dict:

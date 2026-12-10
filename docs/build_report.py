@@ -23,6 +23,7 @@ hyp, ab = load("hypotheses.json"), load("ab_test.json")
 stream = load("streaming_run.json") if (R / "streaming_run.json").exists() else None
 cov = load("coverage_summary.json") if (R / "coverage_summary.json").exists() else None
 card = json.loads((ROOT / "models" / "model_card.json").read_text())
+rt = card["routing"]  # Kafka priority routing (src.models.routing)
 
 NAMES = {"logreg": "Logistic Regression", "linear_svm": "Linear SVM", "lightgbm": "LightGBM", "mlp": "MLP (SVD + NN)"}
 
@@ -291,7 +292,7 @@ def build_html() -> str:
 <p><b>Два канала приёма анамнеза.</b> Они решают разные задачи и работают на одной модели.</p>
 {table(["", "Синхронный: REST API", "Асинхронный: Kafka"], [
     ["Сценарий", "врач на приёме вводит анамнез в МИС и сразу видит оценку", "поток анкет при записи, сообщений чата, выгрузок из МИС"],
-    ["Вход", "<code>POST /predict</code>, <code>/predict/batch</code>", "<code>POST /anamnesis</code> → топик priority или standard"],
+    ["Вход", "<code>POST /predict</code>, <code>/predict/batch</code>", "<code>POST /anamnesis</code> → топик priority или standard (решает модель)"],
     ["Ответ", "сразу, в ответе на запрос (p95 ≈ 48 мс)", "HTTP 202 и ключ сообщения; результат — <code>GET /anamnesis/{key}</code>"],
     ["Сильные стороны", "простота, минимальная задержка", "буфер при пиках, тексты не теряются при сбоях, приоритет, масштабирование"],
     ["Хранение результата", "только при <code>consent_to_store = true</code>", "результат (без текста, с псевдонимом пациента) — это и есть очередь специалиста"],
@@ -439,7 +440,10 @@ FPR {f(abs_['B']['fpr'])} (n = {abs_['B']['n']}). Z-тест прироста Re
 <h3>7.6 Инфраструктура: API, стриминг, мониторинг, тесты</h3>
 <p><b>REST API</b> (FastAPI): <code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/model/reload</code>, <code>/anamnesis</code> (приём в Kafka) и <code>/anamnesis/{{key}}</code> (результат), <code>/health</code>, <code>/metrics</code>. Доступ ко всем эндпоинтам, кроме <code>/health</code> и <code>/metrics</code>, — по заголовку <code>X-API-Key</code>. Текст анамнеза не сохраняется; результат пишется в журнал только при <code>consent_to_store = true</code>, а идентификатор пациента заменяется псевдонимом (HMAC-SHA256 с секретной солью).
 Pydantic-валидация (3–20 000 символов, наличие букв, <code>patient_id</code> ≥ 0, батч ≤ 100); дисклеймер «не диагноз»; уровень риска (Suicidal или p ≥ 0.9 → high).
-<b>Kafka</b>: producer маршрутизирует тексты по содержимому (priority / standard, ключ = <code>entity_id</code>); он идемпотентный (acks=all) с повторами
+<b>Kafka</b>: тему (priority / standard) выбирает модель: priority, если есть сигнал расстройства и P(Suicidal) ≥ {rt['priority_threshold']:.2f}
+(порог подобран на val так, чтобы в priority попадало не более {pct(rt['max_priority_share'])} потока). На test это находит {pct(rt['eval']['test']['model']['recall_suicidal'])}
+суицидальных текстов против {pct(rt['eval']['test']['keywords']['recall_suicidal'])} у прежнего правила по ключевым фразам (external: {pct(rt['eval']['external']['model']['recall_suicidal'])} против
+{pct(rt['eval']['external']['keywords']['recall_suicidal'])}); без модели работает запасное правило по ключевым фразам. Ключ сообщения = <code>entity_id</code>; producer идемпотентный (acks=all) с повторами
 и back-off, есть asyncio-обёртка. Consumer group из двух экземпляров: <code>enable.auto.commit=false</code>, батч пишется в PostgreSQL одной транзакцией,
 offset коммитится только после успешного commit в БД; при ошибке — откат (seek) и повтор, некорректные сообщения уходят в DLQ.</p>
 {stream_html}

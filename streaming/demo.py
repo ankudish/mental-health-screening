@@ -15,7 +15,7 @@ from sqlalchemy import text
 
 from src.config import REPORTS_DIR, get_settings
 from src.db import get_engine
-from streaming.producer import AnamnesisProducer, load_messages
+from streaming.producer import AnamnesisProducer, load_messages, load_predictor
 
 
 def consumer_lag(settings) -> int:
@@ -44,7 +44,7 @@ def main():
         c.execute(text("DELETE FROM ml.predictions WHERE source = 'kafka'"))
     msgs = load_messages("external", a.limit)
     t0 = time.time()
-    p = AnamnesisProducer()
+    p = AnamnesisProducer(predictor=load_predictor(s))
     for m in msgs:
         p.send(m)
     p.flush()

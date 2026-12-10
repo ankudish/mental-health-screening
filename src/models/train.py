@@ -326,6 +326,10 @@ def stage_final(splits) -> dict:
     predictor = Predictor.load(settings.model_dir)
     res["latency"] = measure_latency(predictor, splits["test"]["text_clean"].tolist())
     card["latency_ms"] = res["latency"]
+    # Kafka priority routing: P(Suicidal) threshold re-selected on val for this model (src.models.routing)
+    from src.models.routing import build_routing_card, load_texts
+    card["routing"] = res["routing"] = build_routing_card(predictor, load_texts(get_engine()))
+    (REPORTS_DIR / "routing.json").write_text(json.dumps(card["routing"], indent=2), encoding="utf-8")
     (settings.model_dir / "model_card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
     try:  # FR-10: register the new model version in ml.model_registry
         from src.models.registry import register

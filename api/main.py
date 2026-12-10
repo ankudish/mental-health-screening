@@ -181,20 +181,27 @@ def _get_kafka():
 @app.post("/anamnesis", response_model=AnamnesisAccepted, status_code=202, dependencies=[Depends(require_api_key)])
 def submit_anamnesis(req: AnamnesisRequest):
     """Asynchronous channel: put a new anamnesis into Kafka and return immediately (HTTP 202).
-    Texts with suicidal key phrases are routed to the priority topic. A consumer scores the text and
+    The loaded model decides the topic: priority if it sees a disorder signal and P(Suicidal) is above the
+    routing threshold from the model card (keyword rule only as a fallback). A consumer scores the text and
     writes the result (without the text, patient id pseudonymised) to ml.predictions - this is the
     specialist's work queue. Poll the result with GET /anamnesis/{message_key}."""
     from streaming.common import make_message
     msg = make_message(req.patient_id, req.text, source=req.source)
+    kafka = _get_kafka()
+    kafka.predictor = state.predictor  # always route with the currently served model (survives /model/reload)
     try:
-        ack = _get_kafka().send_and_wait(msg)
+        ack = kafka.send_and_wait(msg)
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(503, f"could not enqueue the message: {exc}") from exc
     key = f"{ack['topic']}:{ack['partition']}:{ack['offset']}"
+    routing = ack.get("routing", {})
     return AnamnesisAccepted(message_id=msg["message_id"], message_key=key, topic=ack["topic"],
-                             priority=ack["topic"] == get_settings().topic_priority)
+                             priority=ack["topic"] == get_settings().topic_priority,
+                             routing_method=routing.get("method", "keywords"),
+                             suicidal_probability=routing.get("p_suicidal"),
+                             priority_threshold=routing.get("threshold"))
 
 
 @app.get("/anamnesis/{message_key}", response_model=AnamnesisResult, dependencies=[Depends(require_api_key)])

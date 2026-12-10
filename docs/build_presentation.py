@@ -173,7 +173,7 @@ if stream:
 add("Развёртывание: API, Kafka, мониторинг", f"""<div class="cols"><div>
 <h3>FastAPI</h3><ul><li><code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/health</code>, <code>/metrics</code></li>
 <li>Pydantic-валидация, дисклеймер, уровень риска, журнал предсказаний в <code>ml.predictions</code></li></ul>
-<h3>Kafka (KRaft)</h3><ul><li>Producer: маршрутизация priority / standard, key = entity_id, idempotence, retries, async</li>
+<h3>Kafka (KRaft)</h3><ul><li>Producer: priority / standard решает модель (P(Suicidal) ≥ порога с val), key = entity_id, idempotence, retries, async</li>
 <li>Одна consumer group из 2 экземпляров: ручной commit <b>после</b> транзакции в PostgreSQL, rewind при сбое, DLQ, идемпотентный sink</li>{stream_li}</ul>
 </div><div><h3>Мониторинг</h3><ul><li>Prometheus: латентность, RPS, 5xx, доля положительных, распределение вероятностей</li>
 <li>Alert rules: p95 &gt; 300 мс, сдвиг доли положительных, ошибки &gt; 1 %</li><li>PSI-дрейф признаков → <code>monitoring.drift_reports</code></li></ul>

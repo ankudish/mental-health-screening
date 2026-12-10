@@ -215,6 +215,28 @@ def test_anamnesis_with_suicidal_phrase_goes_to_priority_topic(client, kafka):
     body = client.post("/anamnesis", json={"text": "I want to kill myself, there is no way out",
                                            "patient_id": 8}).json()
     assert body["priority"] is True and body["topic"] == "anamnesis.incoming.priority"
+    assert body["routing_method"] == "model" and body["suicidal_probability"] >= body["priority_threshold"]
+    assert kafka.sent[-1][2]["routing"]["method"] == "model"   # the decision travels with the message
+
+
+def test_anamnesis_routing_uses_model_not_keywords(client, kafka):
+    # no key phrase from the old list, but the model recognises suicidal ideation
+    body = client.post("/anamnesis", json={"text": "I have written goodbye letters to my family, everyone "
+                                           "will be better off without me after tonight", "patient_id": 9}).json()
+    assert body["routing_method"] == "model"
+    assert body["priority"] is (body["suicidal_probability"] >= body["priority_threshold"])
+    # a key phrase in a harmless context does not make a text urgent by itself
+    calm = client.post("/anamnesis", json={"text": "This cake is so good I could die, best birthday ever",
+                                           "patient_id": 10}).json()
+    assert calm["priority"] is False and calm["topic"] == "anamnesis.incoming.standard"
+
+
+def test_predictor_priority_decision(predictor):
+    urgent = predictor.priority("I can't go on anymore, I want to end my life tonight")
+    calm = predictor.priority("Had a great lunch with friends today")
+    assert urgent["priority"] and urgent["method"] == "model" and urgent["p_suicidal"] >= urgent["threshold"]
+    assert not calm["priority"]
+    assert urgent["threshold"] == predictor.card["routing"]["priority_threshold"]
 
 
 def test_anamnesis_validation_and_kafka_failure(client, kafka):

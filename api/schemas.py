@@ -45,6 +45,10 @@ class AnamnesisAccepted(BaseModel):
     message_key: str = Field(..., description="topic:partition:offset - use it in GET /anamnesis/{message_key}")
     topic: str
     priority: bool
+    routing_method: Literal["model", "keywords"] = Field(
+        ..., description="model: P(Suicidal) vs. the threshold from the model card; keywords: fallback without a model")
+    suicidal_probability: float | None = Field(None, description="P(Suicidal) used for routing (model method only)")
+    priority_threshold: float | None = None
 
 
 class AnamnesisResult(BaseModel):

@@ -102,7 +102,7 @@ curl -s -X POST localhost:8000/predict -H 'Content-Type: application/json' -H "X
 | | Синхронный | Асинхронный |
 |---|---|---|
 | Для чего | врач на приёме, ответ нужен сразу | поток анкет, чата, выгрузок из МИС |
-| Вход | `POST /predict` | `POST /anamnesis` → Kafka (priority / standard) |
+| Вход | `POST /predict` | `POST /anamnesis` → Kafka (priority / standard, решает модель) |
 | Ответ | результат в ответе | `202` + `message_key`; результат — `GET /anamnesis/{message_key}` |
 
 ```bash
@@ -112,6 +112,14 @@ curl -s -X POST localhost:8000/anamnesis -H 'Content-Type: application/json' -H 
 curl -s localhost:8000/anamnesis/<message_key из ответа> -H "X-API-Key: $API_KEY"
 ```
 
+**Приоритет в Kafka решает модель.** Текст уходит в `anamnesis.incoming.priority`, если модель видит сигнал расстройства
+и P(Suicidal) ≥ порога из `models/model_card.json` (раздел `routing`). Порог подбирается на val: максимум найденных
+суицидальных текстов при условии, что в priority попадает не больше 30 % потока. Сейчас порог 0.30: на test модель
+находит 82 % суицидальных текстов, прежнее правило по ключевым фразам — 49 % (`reports/routing.json`). Если модель
+не загружена, работает запасное правило по ключевым фразам. Ответ `POST /anamnesis` показывает `routing_method`
+и `suicidal_probability`, а сообщение в Kafka несёт поле `routing`. Порог пересчитывается при обучении
+(`--stage final`); для уже обученной модели: `python -m src.models.routing`.
+
 ### Проверка слоёв данных и стриминга
 
 ```bash
@@ -120,6 +128,10 @@ docker compose exec redis redis-cli HGETALL fs:text_features:42
 docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --group mh-scoring-consumers
 docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:9092 --topic anamnesis.dlq
 ```
+
+Kafka в браузере (необязательно): `docker compose --profile tools up -d kafka-ui` → http://localhost:8080.
+Там видны топики и сообщения, группа `mh-scoring-consumers` с отставанием (lag) по разделам и топик `anamnesis.dlq`.
+Режим только для чтения: из интерфейса нельзя удалить топик или отправить сообщение.
 
 ### 2. Локальная разработка
 

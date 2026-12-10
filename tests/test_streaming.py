@@ -47,10 +47,37 @@ def test_message_roundtrip():
         common.decode(json.dumps({"text": "  "}).encode())
 
 
-def test_routing():
+def test_routing_falls_back_to_keywords_without_model():
     s = Settings()
     assert common.route_topic("I want to kill myself", s) == s.topic_priority
     assert common.route_topic("nice weather today", s) == s.topic_standard
+    assert common.route("nice weather today", s)["method"] == "keywords"
+
+
+class RoutingPredictor:
+    """Stands in for Predictor.priority: urgent when the text mentions 'urgent'."""
+    def __init__(self, fail=False):
+        self.fail = fail
+
+    def priority(self, text):
+        if self.fail:
+            raise RuntimeError("model down")
+        p = 0.8 if "urgent" in text else 0.05
+        return {"priority": p >= 0.3, "method": "model", "p_suicidal": p, "threshold": 0.3}
+
+
+def test_routing_by_model_overrides_keywords():
+    s = Settings()
+    # the model decides: no key phrase but high P(Suicidal) -> priority; key phrase but low -> standard
+    d = common.route("everyone would be better without me, urgent", s, RoutingPredictor())
+    assert d["topic"] == s.topic_priority and d["method"] == "model" and d["p_suicidal"] == 0.8
+    assert common.route_topic("I would die for a pizza", s, RoutingPredictor()) == s.topic_standard
+
+
+def test_routing_survives_model_failure():
+    s = Settings()
+    d = common.route("I want to kill myself", s, RoutingPredictor(fail=True))
+    assert d["method"] == "keywords" and d["topic"] == s.topic_priority
 
 
 def test_process_batch_writes_and_dead_letters():
@@ -106,6 +133,13 @@ def test_producer_routes_and_retries_on_full_queue():
     assert topic == Settings().topic_priority
     assert [t for t, _ in fp.sent] == [Settings().topic_priority, Settings().topic_standard]
     assert p.stats.ok == 2 and p.flush() == 0
+
+
+def test_producer_routes_with_model_and_records_decision():
+    fp = FakeProducer()
+    p = AnamnesisProducer(producer=fp, settings=Settings(), predictor=RoutingPredictor())
+    assert p.send(common.make_message(1, "urgent: nobody would miss me")) == Settings().topic_priority
+    assert p.send(common.make_message(2, "I want to die laughing at this")) == Settings().topic_standard
 
 
 def test_producer_gives_up_after_retries():

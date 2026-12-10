@@ -14,6 +14,7 @@ import pandas as pd
 from src.data.cleaning import clean_text, is_informative
 from src.features.build import enrich_one, model_features_from_enriched
 from src.features.lexicon import lexicon_info, load_lexicon
+from src.models.routing import DEFAULT_PRIORITY_THRESHOLD
 
 
 class ModelIntegrityError(RuntimeError):
@@ -54,6 +55,9 @@ class Predictor:
         self.numeric_features = disorder_bundle["numeric_features"]
         self.condition = condition_bundle
         self.card = card or {}
+        # Kafka priority routing: P(Suicidal) threshold selected on val (src.models.routing)
+        self.priority_threshold = float(self.card.get("routing", {}).get("priority_threshold",
+                                                                        DEFAULT_PRIORITY_THRESHOLD))
         self.lexicon = load_lexicon()
         try:
             names = self.pipeline.named_steps["features"].get_feature_names_out()
@@ -101,6 +105,17 @@ class Predictor:
         num = model_features_from_enriched(feats)
         frame = pd.DataFrame([{"text_clean": clean, **num}])
         return frame, num
+
+    def priority(self, text: str) -> dict:
+        """Routing decision for an incoming text: urgent (priority topic) if the model sees a disorder signal
+        and P(Suicidal) >= priority_threshold. Raises if the model cannot score the text."""
+        pred = self.predict(text, explain=False)
+        p_suicidal = pred.condition_probabilities.get("Suicidal")
+        if p_suicidal is None:
+            raise ModelIntegrityError("condition model with a 'Suicidal' class is required for routing")
+        return {"priority": bool(pred.is_disorder and p_suicidal >= self.priority_threshold),
+                "method": "model", "p_suicidal": round(float(p_suicidal), 4),
+                "threshold": round(self.priority_threshold, 4), "model_version": self.version}
 
     def explain(self, frame: pd.DataFrame, top_k: int = 5) -> list[dict]:
         """Per-prediction explanation: the features that pushed the score most.

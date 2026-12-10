@@ -1,0 +1,51 @@
+{
+  "rule": "priority if p_disorder >= model threshold and P(Suicidal) >= priority_threshold",
+  "priority_threshold": 0.3,
+  "selected_on": "val",
+  "max_priority_share": 0.3,
+  "fallback": "keywords (has_suicidal_kw) when no model is loaded",
+  "eval": {
+    "external": {
+      "model": {
+        "recall_suicidal": 0.7298,
+        "precision_suicidal": 0.6487,
+        "priority_share": 0.2812,
+        "normal_in_priority": 0.0573
+      },
+      "keywords": {
+        "recall_suicidal": 0.5565,
+        "precision_suicidal": 0.6133,
+        "priority_share": 0.2268,
+        "normal_in_priority": 0.0222
+      }
+    },
+    "test": {
+      "model": {
+        "recall_suicidal": 0.8246,
+        "precision_suicidal": 0.6318,
+        "priority_share": 0.2951,
+        "normal_in_priority": 0.0275
+      },
+      "keywords": {
+        "recall_suicidal": 0.4915,
+        "precision_suicidal": 0.6324,
+        "priority_share": 0.1757,
+        "normal_in_priority": 0.011
+      }
+    },
+    "val": {
+      "model": {
+        "recall_suicidal": 0.8337,
+        "precision_suicidal": 0.6397,
+        "priority_share": 0.2948,
+        "normal_in_priority": 0.0224
+      },
+      "keywords": {
+        "recall_suicidal": 0.4683,
+        "precision_suicidal": 0.6132,
+        "priority_share": 0.1727,
+        "normal_in_priority": 0.0199
+      }
+    }
+  }
+}

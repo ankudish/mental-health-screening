@@ -1,6 +1,7 @@
 """Kafka producer: replays anamnesis texts from PostgreSQL into Kafka.
 
-* routing   - content-based topic choice (priority / standard) + key = entity_id (partitioning)
+* routing   - the model decides the topic (priority if P(Suicidal) is high, see src.models.routing; keyword
+              fallback without a model) + key = entity_id (partitioning)
 * retries   - idempotent producer (acks=all, enable.idempotence) with broker-level retries and
               exponential back-off; app-level retry when the local queue is full (BufferError)
 * async     - produce() is non-blocking, delivery reports arrive via callbacks; an asyncio wrapper
@@ -18,7 +19,7 @@ import pandas as pd
 from sqlalchemy import text
 
 from src.config import get_settings
-from streaming.common import encode, make_message, route_topic
+from streaming.common import encode, make_message, route
 
 log = logging.getLogger("producer")
 
@@ -53,9 +54,25 @@ class DeliveryStats:
             self.by_topic[msg.topic()] = self.by_topic.get(msg.topic(), 0) + 1
 
 
+def load_predictor(settings=None):
+    """Model used for priority routing; None (keyword fallback) if it cannot be loaded."""
+    from src.models.predictor import Predictor
+    settings = settings or get_settings()
+    try:
+        return Predictor.load(settings.model_dir)
+    except Exception as exc:
+        log.warning("model not available, routing by keywords: %s", exc)
+        return None
+
+
+def _routing_meta(decision: dict) -> dict:
+    return {k: decision[k] for k in ("method", "p_suicidal", "threshold", "model_version") if k in decision}
+
+
 class AnamnesisProducer:
-    def __init__(self, producer=None, settings=None, max_local_retries: int = 5):
+    def __init__(self, producer=None, settings=None, max_local_retries: int = 5, predictor=None):
         self.settings = settings or get_settings()
+        self.predictor = predictor  # None -> keyword routing
         if producer is None:
             from confluent_kafka import Producer
             producer = Producer(producer_config(self.settings.kafka_bootstrap))
@@ -64,7 +81,8 @@ class AnamnesisProducer:
         self.max_local_retries = max_local_retries
 
     def send(self, msg: dict) -> str:
-        topic = route_topic(msg["text"], self.settings)
+        decision = route(msg["text"], self.settings, self.predictor)
+        topic, msg = decision["topic"], {**msg, "routing": _routing_meta(decision)}
         for attempt in range(self.max_local_retries + 1):
             try:
                 self.producer.produce(topic, key=str(msg["entity_id"]).encode(), value=encode(msg),
@@ -79,8 +97,9 @@ class AnamnesisProducer:
 
     def send_and_wait(self, msg: dict, timeout: float = 10.0) -> dict:
         """Send one message and block until the broker acknowledges it (used by POST /anamnesis).
-        Returns topic / partition / offset; raises if Kafka did not confirm the write."""
-        topic = route_topic(msg["text"], self.settings)
+        Returns topic / partition / offset and the routing decision; raises if Kafka did not confirm the write."""
+        decision = route(msg["text"], self.settings, self.predictor)
+        topic, msg = decision["topic"], {**msg, "routing": _routing_meta(decision)}
         result: dict = {}
 
         def on_delivery(err, m):
@@ -95,7 +114,7 @@ class AnamnesisProducer:
             raise TimeoutError(f"Kafka did not acknowledge the message within {timeout} s")
         if result["err"] is not None:
             raise RuntimeError(f"Kafka delivery failed: {result['err']}")
-        return {k: result[k] for k in ("topic", "partition", "offset")}
+        return {**{k: result[k] for k in ("topic", "partition", "offset")}, "routing": _routing_meta(decision)}
 
     def flush(self, timeout: float = 30) -> int:
         return self.producer.flush(timeout)
@@ -142,11 +161,15 @@ def load_messages(split: str, limit: int) -> list[dict]:
     return [make_message(r.post_id, r.text, source=f"replay:{split}", true_label=r.label) for r in df.itertuples()]
 
 
-async def send_async(messages: list[dict]) -> dict:
+async def send_async(messages: list[dict], predictor=None) -> dict:
     settings = get_settings()
     prod = AsyncKafkaProducer(producer_config(settings.kafka_bootstrap))
-    results = await asyncio.gather(*(prod.send(route_topic(m["text"], settings), str(m["entity_id"]).encode(),
-                                               encode(m)) for m in messages), return_exceptions=True)
+    sends = []
+    for m in messages:
+        decision = route(m["text"], settings, predictor)
+        sends.append(prod.send(decision["topic"], str(m["entity_id"]).encode(),
+                               encode({**m, "routing": _routing_meta(decision)})))
+    results = await asyncio.gather(*sends, return_exceptions=True)
     await prod.close()
     ok = [r for r in results if not isinstance(r, Exception)]
     by_topic: dict[str, int] = {}
@@ -163,15 +186,17 @@ def main():
     ap.add_argument("--asyncio", action="store_true", help="use the asyncio producer")
     a = ap.parse_args()
     messages = load_messages(a.split, a.limit)
+    predictor = load_predictor()
     t0 = time.time()
     if a.asyncio:
-        res = asyncio.run(send_async(messages))
+        res = asyncio.run(send_async(messages, predictor))
     else:
-        p = AnamnesisProducer()
+        p = AnamnesisProducer(predictor=predictor)
         for m in messages:
             p.send(m)
         remaining = p.flush()
         res = {"sent": p.stats.ok, "failed": p.stats.failed + remaining, "by_topic": p.stats.by_topic}
+    res["routing"] = "model" if predictor is not None else "keywords"
     res["seconds"] = round(time.time() - t0, 2)
     log.info("producer finished: %s", res)
     print(res)
