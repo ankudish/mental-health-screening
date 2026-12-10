@@ -67,6 +67,8 @@ def build_features(engine: Engine) -> int:
 
 def export_samples(engine: Engine, n: int = 200) -> None:
     df = pd.read_sql(f"SELECT * FROM features.post_features ORDER BY md5(post_id::text) LIMIT {n}", engine)
+    # built_at is a run timestamp: without it the sample changes only when the data itself changes
+    df = df.drop(columns=["built_at"], errors="ignore")
     (DATA_DIR / "samples").mkdir(parents=True, exist_ok=True)
     df.to_csv(DATA_DIR / "samples" / "post_features_sample.csv", index=False)
 
