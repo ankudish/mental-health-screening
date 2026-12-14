@@ -65,7 +65,7 @@ add("Проектные требования и их реализация", f"""
 ])}
 <p class="small">Ограничения: англоязычные посты соцсетей вместо клинических анамнезов, шумная разметка, только 3 состояния, синтетические временные метки.</p>""")
 
-add("Архитектура решения", img_tag(ROOT / "docs" / "architecture.png", "max-height:150mm"))
+add("Архитектура решения", img_tag(ROOT / "docs" / "architecture.png", "max-height:132mm"))
 
 add("Данные и EDA", f"""<div class="cols"><div>
 <ul><li><b>{etl['raw_rows']['unbalanced']:,}</b> постов + <b>{etl['raw_rows']['combined_test']}</b> в сбалансированном наборе</li>

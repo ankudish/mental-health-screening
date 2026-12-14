@@ -1,120 +1,266 @@
-"""Draws docs/architecture.png (run: python docs/make_architecture.py)."""
+"""Draws docs/architecture.png (run: python docs/make_architecture.py).
+
+Labels are in Russian; file, table, topic and endpoint names stay as they are in the code. After drawing, every
+label is checked to lie inside its box / group and no arrow label may cover a box: the script fails otherwise."""
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle  # noqa: E402
+from matplotlib.transforms import Bbox  # noqa: E402
 
-C = {"src": "#E8F1FB", "proc": "#FFF4E0", "store": "#E9F7EF", "ml": "#F3E8FB", "serve": "#FDECEC", "mon": "#EEF0F2"}
-E = {"src": "#4C78A8", "proc": "#E8A33D", "store": "#3B9B5E", "ml": "#8E5CC2", "serve": "#D45050", "mon": "#6B7280"}
+C = {"src": "#E8F1FB", "proc": "#FFF4E0", "kafka": "#FFF4E0", "store": "#E9F7EF", "ml": "#F3E8FB",
+     "serve": "#FDECEC", "mon": "#EEF0F2"}
+E = {"src": "#4C78A8", "proc": "#B7791F", "kafka": "#E8A33D", "store": "#3B9B5E", "ml": "#8E5CC2",
+     "serve": "#D45050", "mon": "#6B7280"}
+REST, KAFKA, BATCH = "#D45050", "#E08A00", "#4B5563"
 
-fig, ax = plt.subplots(figsize=(17, 10.5))
-ax.set_xlim(0, 170); ax.set_ylim(0, 105); ax.axis("off")
+fig, ax = plt.subplots(figsize=(23.4, 12.6))
+ax.set_xlim(0, 234)
+ax.set_ylim(0, 126)
+ax.axis("off")
+
+FITS = []    # (text artist, (x, y, w, h)) - the text must stay inside the rectangle
+BOXES = []   # rectangles of boxes: arrow labels must not cover them
+LABELS = []  # arrow labels
 
 
 def group(x, y, w, h, title, kind):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.4,rounding_size=1.5",
                                 fc=C[kind], ec=E[kind], lw=1.4, alpha=0.6, zorder=0))
-    ax.text(x + 1, y + h - 1.2, title, fontsize=11, fontweight="bold", color=E[kind], va="top")
+    t = ax.text(x + 1.2, y + h - 1.2, title, fontsize=10.5, fontweight="bold", color=E[kind], va="top")
+    FITS.append((t, (x, y, w, h)))
 
 
-def box(x, y, w, h, title, sub="", kind="proc"):
+def monitor_icon(x, y, color):
+    ax.add_patch(Rectangle((x, y + 1.2), 4.2, 2.8, fc="white", ec=color, lw=1.3, zorder=3))
+    ax.add_patch(Rectangle((x + 1.7, y + 0.5), 0.8, 0.7, fc=color, ec=color, zorder=3))
+    ax.add_patch(Rectangle((x + 1.0, y + 0.2), 2.2, 0.35, fc=color, ec=color, zorder=3))
+
+
+def chat_icon(x, y, color):
+    ax.add_patch(FancyBboxPatch((x, y + 1.2), 4.2, 2.6, boxstyle="round,pad=0.1,rounding_size=0.6",
+                                fc="white", ec=color, lw=1.3, zorder=3))
+    ax.add_patch(Polygon([(x + 0.8, y + 1.25), (x + 0.6, y + 0.1), (x + 2.0, y + 1.25)], closed=True,
+                         fc="white", ec=color, lw=1.3, zorder=3))
+    for dx in (1.2, 2.1, 3.0):
+        ax.add_patch(Rectangle((x + dx - 0.2, y + 2.3), 0.4, 0.4, fc=color, ec=color, zorder=4))
+
+
+def box(x, y, w, h, title, sub="", kind="proc", icon=None, dashed=False):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1",
-                                fc="white", ec=E[kind], lw=1.5, zorder=2))
-    ax.text(x + w / 2, y + h - 1.6, title, ha="center", va="top", fontsize=9.2, fontweight="bold", zorder=3)
+                                fc="white", ec=E[kind], lw=1.5, ls="--" if dashed else "-", zorder=2))
+    n_title = title.count("\n") + 1
+    if icon:
+        icon(x + 1.2, y + h - 5.0, E[kind])
+        tx, ha = x + 6.8, "left"
+        sx = x + 1.4
+    else:
+        tx, ha, sx = x + w / 2, "center", x + w / 2
+    t = ax.text(tx, y + h - 1.5, title, ha=ha, va="top", fontsize=9.6, fontweight="bold", zorder=3,
+                linespacing=1.15)
+    FITS.append((t, (x, y, w, h)))
     if sub:
-        ax.text(x + w / 2, y + h - 4.3, sub, ha="center", va="top", fontsize=7.4, color="#333", zorder=3,
-                linespacing=1.25)
+        top = y + h - 1.5 - max(n_title * 2.05, 4.6 if icon else 0) - 0.8
+        s = ax.text(sx, top, sub, ha=ha, va="top", fontsize=7.9, color="#333", zorder=3, linespacing=1.3)
+        FITS.append((s, (x, y, w, h)))
+    BOXES.append((x, y, w, h))
     return (x, y, w, h)
 
 
-def arrow(a, b, label="", side="r2l", color="#555", ls="-", rad=0.0):
-    ax_, ay, aw, ah = a; bx, by, bw, bh = b
-    if side == "r2l":
-        p1, p2 = (ax_ + aw, ay + ah / 2), (bx, by + bh / 2)
-    elif side == "b2t":
-        p1, p2 = (ax_ + aw / 2, ay), (bx + bw / 2, by + bh)
-    elif side == "t2b":
-        p1, p2 = (ax_ + aw / 2, ay + ah), (bx + bw / 2, by)
-    else:  # l2r
-        p1, p2 = (ax_, ay + ah / 2), (bx + bw, by + bh / 2)
-    ax.add_patch(FancyArrowPatch(p1, p2, arrowstyle="-|>", mutation_scale=12, color=color, lw=1.3, ls=ls,
-                                 connectionstyle=f"arc3,rad={rad}", zorder=1))
+def _anchor(b, side, k=0.5):
+    x, y, w, h = b
+    return {"r": (x + w, y + h * k), "l": (x, y + h * k), "t": (x + w * k, y + h), "b": (x + w * k, y)}[side]
+
+
+def arrow(a, b, label="", color=BATCH, src="r", dst="l", ka=0.5, kb=0.5, ls="-", lw=1.4, rad=0.0, both=False,
+          loff=(0, 1.1), fs=7.6):
+    p1, p2 = _anchor(a, src, ka), _anchor(b, dst, kb)
+    ax.add_patch(FancyArrowPatch(p1, p2, arrowstyle="<|-|>" if both else "-|>", mutation_scale=13, color=color,
+                                 lw=lw, ls=ls, connectionstyle=f"arc3,rad={rad}", zorder=1))
     if label:
-        ax.text((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 + 1.0, label, fontsize=7, ha="center", color=color,
-                bbox=dict(fc="white", ec="none", alpha=0.8, pad=0.5), zorder=4)
+        t = ax.text((p1[0] + p2[0]) / 2 + loff[0], (p1[1] + p2[1]) / 2 + loff[1], label, fontsize=fs,
+                    ha="center", va="center", color=color, fontweight="bold", linespacing=1.15,
+                    bbox=dict(fc="white", ec="none", alpha=0.95, pad=0.6), zorder=4)
+        LABELS.append(t)
 
 
-ax.text(85, 103, "Mental-health screening: architecture of the ML system", ha="center", fontsize=15, fontweight="bold")
+# ------------------------------------------------------------------ title + legend
+ax.text(117, 124.5, "Система оценки наличия расстройств по анамнезу: архитектура ML-системы",
+        ha="center", va="top", fontsize=15, fontweight="bold")
+LEGEND = [(REST, "-", "REST API (HTTPS, JSON): синхронный запрос → ответ"),
+          (KAFKA, "-", "Kafka: асинхронная очередь сообщений (JSON)"),
+          (BATCH, "-", "пакетная обработка: ETL, обогащение, обучение"),
+          (E["src"], "--", "на стороне МИС (не входит в проект)")]
+fig.canvas.draw()
+_inv = ax.transData.inverted()
+items = []
+for color, ls, text in LEGEND:
+    t = ax.text(0, 117.2, text, va="center", fontsize=9)
+    bb = _inv.transform(t.get_window_extent(fig.canvas.get_renderer()))
+    items.append((color, ls, t, bb[1][0] - bb[0][0]))
+total = sum(6 + wdt for *_, wdt in items) + 5 * (len(items) - 1)
+lx = 117 - total / 2
+for color, ls, t, wdt in items:
+    ax.plot([lx, lx + 5], [117.2, 117.2], color=color, lw=2.6 if ls == "-" else 1.8, ls=ls)
+    t.set_x(lx + 6)
+    lx += 6 + wdt + 5
 
-# --- sources
-group(1, 52, 25, 47, "1. Data sources", "src")
-csv = box(3, 80, 21, 14, "Kaggle CSV", "Mental Health Text\nClassification (49.6k + 992)\nhistorical training data", "src")
-intake = box(3, 55, 21, 20, "New requests", "new anamnesis texts\nfrom EHR / MIS,\nintake forms, chat\nJSON: text, patient_id\n(real-time)", "src")
+# columns: x of the group, x and width of its boxes
+G1, G2, G4, G5, G7 = 1, 50, 103, 156, 199
+B1, W1 = G1 + 2, 34
+B2, W2 = G2 + 2, 38
+B4, W4 = G4 + 2, 38
+B5, W5 = G5 + 2, 32
+B7, W7 = G7 + 2, 29
 
-# --- processing
-group(30, 52, 30, 47, "2. Ingestion & processing", "proc")
-etl = box(32, 83.5, 26, 11, "ETL pipeline (Python)", "load -> clean -> dedup ->\nleakage removal -> features", "proc")
-lexb = box(32, 69, 26, 12, "Enrichment: lexicon builder", "web scraping NIMH + MedlinePlus\n(public domain) -> 3 x 80 terms\nJSON with version + sha256;\nrebuilt quarterly / on demand", "proc")
-prod = box(32, 54, 26, 12.5, "Kafka producer (API)", "POST /anamnesis -> 202;\nmodel routing: P(Suicidal)\n-> priority / standard,\nkey = entity_id, idempotent", "proc")
+# ------------------------------------------------------------------ 1. sources
+group(G1, 6, 38, 106, "1. Источники данных", "src")
+kaggle = box(B1, 92, W1, 15, "Kaggle: исторические данные",
+             "Mental Health Text Classification\n49 612 + 992 размеченных текстов\nформат: CSV", "src")
+nimh = box(B1, 78, W1, 11, "NIMH (nimh.nih.gov)",
+           "11 страниц: депрессия, тревога, суицид\nформат: HTML", "src")
+medline = box(B1, 63, W1, 12, "MedlinePlus (NLM)",
+              "4 темы через веб-сервис\nwsearch.nlm.nih.gov\nформат: XML (внутри — HTML)", "src")
+portal = box(B1, 38, W1, 20, "Портал пациента,\nчат-бот",
+             "анкеты при записи, сообщения\nформат: JSON\n{patient_id, text, source}", "src",
+             icon=chat_icon)
+mis = box(B1, 9, W1, 25, "МИС клиники",
+          "рабочее место врача, ЭМК\nисходный текст: TXT / RTF /\nHL7 FHIR (зависит от МИС)", "src",
+          icon=monitor_icon)
+adp = (B1 + 1.5, 10.3, W1 - 3, 7.6)
+ax.add_patch(FancyBboxPatch(adp[:2], adp[2], adp[3], boxstyle="round,pad=0.2,rounding_size=0.8",
+                            fc="white", ec=E["src"], lw=1.1, ls="--", zorder=3))
+FITS.append((ax.text(adp[0] + adp[2] / 2, adp[1] + adp[3] - 1.0, "адаптер интеграции МИС\n→ JSON {patient_id, text, source}",
+                     ha="center", va="top", fontsize=7.9, color="#333", zorder=4, linespacing=1.3), adp))
 
-# --- streaming
-group(30, 3, 30, 45, "3. Streaming (Kafka, KRaft)", "proc")
-topics = box(32, 28, 26, 15, "Topics (3 partitions)", "anamnesis.incoming.priority\nanamnesis.incoming.standard\nanamnesis.dlq", "proc")
-cons = box(32, 6, 26, 17, "Consumer group", "2 instances of ONE group,\npartitions split between them;\nmanual commit AFTER DB write,\nrewind on failure, DLQ,\nidempotent sink", "serve")
+# ------------------------------------------------------------------ 2. batch processing
+group(G2, 62, 42, 50, "2. Пакетная обработка, обогащение", "proc")
+etl = box(B2, 88, W2, 19, "ETL-пайплайн (Python)",
+          "CSV → pandas: загрузка → очистка →\nдедупликация → удаление утечки →\n"
+          "признаки (+ лексикон из JSON)\n→ SQLAlchemy → таблицы PostgreSQL", "proc")
+lexb = box(B2, 65, W2, 19, "Сборщик лексикона (обогащение)",
+           "requests + BeautifulSoup: HTML → текст\nElementTree: XML → текст\n"
+           "log-odds → 3 × 80 термов на состояние\n→ condition_lexicon.json\n(версия + sha256), раз в квартал", "proc")
 
-# --- storage
-group(64, 3, 38, 96, "4. Storage (PostgreSQL + Redis)", "store")
-raw = box(66, 85, 34, 9, "raw.mental_health_posts", "data as in files", "store")
-cl = box(66, 74, 34, 9, "cleaned.posts", "normalised text, labels, event_ts", "store")
-en = box(66, 63, 34, 9, "enriched.posts", "20 psycholinguistic + lexicon features", "store")
-fe = box(66, 52, 34, 9, "features.post_features", "13 selected features + split", "store")
-fso = box(66, 38, 34, 10, "Feature store OFFLINE", "text_features_offline, backfill\nSQL functions, point-in-time", "store")
-fsr = box(66, 25, 34, 9, "Feature store ONLINE (Redis)", "fs:text_features:<id>", "store")
-pred = box(66, 6, 34, 15, "ml.predictions / model_registry\nmonitoring.drift_reports", "\n\nprobabilities, latency, features,\nclinician feedback (true_label)", "store")
-for a, b in [(raw, cl), (cl, en), (en, fe)]:
-    arrow(a, b, side="b2t", color=E["store"])
-arrow(fe, fso, "backfill SQL fn", side="b2t", color=E["store"])
-arrow(fso, fsr, "materialize", side="b2t", color=E["store"])
+# ------------------------------------------------------------------ 3. intake + Kafka
+group(G2, 6, 42, 52, "3. Приём анамнеза и Kafka (KRaft)", "kafka")
+intake = box(B2, 37, W2, 15, "FastAPI: приём анамнеза",
+             "POST /anamnesis (JSON) → 202 + ключ\nмодель выбирает топик: priority / standard\n"
+             "Kafka producer, идемпотентный", "kafka")
+topics = box(B2, 22, W2, 12, "Топики Kafka (по 3 партиции)",
+             "anamnesis.incoming.priority / .standard\nanamnesis.dlq — сообщения с ошибкой", "kafka")
+cons = box(B2, 8.5, W2, 11, "Consumer group: 2 экземпляра",
+           "партиции делятся между экземплярами;\ncommit только после записи в БД", "kafka")
 
-# --- ML
-group(106, 52, 30, 47, "5. ML training & evaluation", "ml")
-train = box(108, 80, 26, 14, "Training", "LogReg (baseline) / SVM /\nLightGBM / MLP,\nRandomizedSearch + 3-fold CV", "ml")
-evalb = box(108, 64, 26, 12, "Evaluation", "threshold on val, bootstrap CI,\nhypotheses, A/B design", "ml")
-art = box(108, 54, 26, 8, "Model artifacts", "joblib + model_card\n(sha256, lexicon version)", "ml")
-arrow(train, evalb, side="b2t", color=E["ml"]); arrow(evalb, art, side="b2t", color=E["ml"])
+# ------------------------------------------------------------------ 4. storage
+group(G4, 6, 42, 106, "4. Хранилище (PostgreSQL + Redis)", "store")
+raw = box(B4, 97, W4, 9, "raw.mental_health_posts", "данные как в CSV + источник, хеш строки", "store")
+cln = box(B4, 85, W4, 9, "cleaned.posts", "очищенный текст, метка, event_ts", "store")
+enr = box(B4, 73, W4, 9, "enriched.posts", "20 признаков: психолингвистика + лексикон", "store")
+fea = box(B4, 61, W4, 9, "features.post_features", "13 признаков модели + текст + сплит", "store")
+fso = box(B4, 45, W4, 11, "Feature Store offline",
+          "text_features_offline: история признаков,\nbackfill по месяцам, point-in-time", "store")
+fsr = box(B4, 32, W4, 9, "Feature Store online (Redis)", "fs:text_features:<id>, TTL 30 дней", "store")
+pred = box(B4, 8.5, W4, 19, "ml.predictions\nml.model_registry · monitoring.*",
+           "вероятность, решение, тип состояния;\nтекста нет, ID — псевдоним (HMAC);\n"
+           "очередь специалиста; true_label", "store")
+for a, b in [(raw, cln), (cln, enr), (enr, fea)]:
+    arrow(a, b, color=E["store"], src="b", dst="t")
+arrow(fea, fso, "backfill", color=E["store"], src="b", dst="t", loff=(6, 0))
+arrow(fso, fsr, "материализация", color=E["store"], src="b", dst="t", loff=(9, 0))
 
-# --- serving
-group(106, 3, 30, 45, "6. Serving", "serve")
-api = box(108, 25, 26, 18, "FastAPI (2 workers)", "sync: POST /predict, /predict/batch\nasync: POST /anamnesis,\nGET /anamnesis/{key}\n/model/reload, /model/info\nAPI key, pydantic validation", "serve")
-client = box(108, 6, 26, 14, "Clinician / EHR", "screening result +\nrisk level + condition", "serve")
+# ------------------------------------------------------------------ 5. training
+group(G5, 62, 36, 50, "5. Обучение и оценка", "ml")
+train = box(B5, 92, W5, 15, "Обучение",
+            "LogReg (baseline), Linear SVM,\nLightGBM, MLP;\nRandomizedSearchCV + 3-fold CV", "ml")
+evalb = box(B5, 77, W5, 11.5, "Оценка", "порог на val, bootstrap-ДИ,\nгипотезы H1–H6, дизайн A/B", "ml")
+art = box(B5, 64.5, W5, 9.5, "Артефакты модели", "joblib + model_card\n(sha256, версия лексикона)", "ml")
+arrow(train, evalb, color=E["ml"], src="b", dst="t")
+arrow(evalb, art, color=E["ml"], src="b", dst="t")
 
-# --- monitoring
-group(140, 3, 29, 96, "7. Monitoring", "mon")
-prom = box(142, 70, 25, 18, "Prometheus", "latency histogram, RPS,\n5xx, positive rate,\nprobability distribution", "mon")
-alerts = box(142, 50, 25, 14, "Alert rules", "p95 > 300 ms\npositive-rate shift\nerror rate > 1%", "mon")
-drift = box(142, 28, 25, 16, "Drift monitor (PSI)", "train vs recent features\nfrom ml.predictions\nok / warning / alert", "mon")
-retrain = box(142, 6, 25, 14, "Feedback loop", "true labels -> live recall/FPR\n-> retraining & A/B", "mon")
+# ------------------------------------------------------------------ 6. serving
+group(G5, 6, 36, 52, "6. Обслуживание", "serve")
+api = box(B5, 9, W5, 42, "FastAPI: скоринг\n(2 воркера)",
+          "синхронно:\nPOST /predict, /predict/batch\n→ ответ ~50 мс: вероятность,\n"
+          "уровень риска, тип состояния,\nобъяснение (топ-5 TreeSHAP)\n\n"
+          "результат из очереди:\nGET /anamnesis/{key}\n\n"
+          "служебные: /model/reload,\n/model/info, /features/{id},\n/health, /metrics\n"
+          "ключ X-API-Key, валидация pydantic", "serve")
 
-arrow(csv, etl, "CSV")
-arrow(lexb, etl, side="t2b", color=E["proc"])
-arrow(intake, prod, "POST /anamnesis")
-arrow(etl, raw, "SQLAlchemy")
-arrow(fe, prod, "replay", side="l2r", color=E["proc"], ls="--")
-arrow(prod, topics, side="b2t", color=E["proc"])
-arrow(topics, cons, side="b2t", color=E["proc"])
-arrow(cons, pred, "batch txn", color=E["serve"])
-arrow(fe, train, "train/val/test", color=E["ml"])
-arrow(art, api, "load + verify", side="b2t", color=E["ml"])
-arrow(fsr, api, "online features", color=E["store"])
-arrow(api, pred, "log", side="l2r", color=E["serve"], rad=0.2)
-arrow(client, api, "HTTPS", side="t2b", color=E["serve"])
-arrow(api, prom, "/metrics", color=E["mon"])
-arrow(prom, alerts, side="b2t", color=E["mon"])
-arrow(drift, retrain, side="b2t", color=E["mon"])
+# ------------------------------------------------------------------ 7. monitoring
+group(G7, 6, 33, 106, "7. Мониторинг", "mon")
+prom = box(B7, 86, W7, 19, "Prometheus",
+           "гистограмма задержки, RPS,\nошибки 5xx, доля\nположительных, распределение\nвероятностей", "mon")
+alerts = box(B7, 64, W7, 15, "Правила алертов", "p95 > 300 мс\nсдвиг доли положительных\nошибки > 1 %", "mon")
+drift = box(B7, 38, W7, 18, "Монитор дрейфа (PSI)",
+            "признаки обучения против\nсвежих из ml.predictions\nok / warning / alert", "mon")
+fb = box(B7, 9, W7, 21, "Обратная связь",
+         "подтверждённые диагнозы\n(true_label) → живые\nRecall / FPR → переобучение\nи A/B-тест", "mon")
+arrow(prom, alerts, color=E["mon"], src="b", dst="t")
+arrow(alerts, drift, color=E["mon"], src="b", dst="t")
+arrow(drift, fb, color=E["mon"], src="b", dst="t")
 
+# ------------------------------------------------------------------ data flows (labels sit in the gaps)
+arrow(kaggle, etl, "CSV", color=BATCH, kb=0.62, loff=(0, 0))
+arrow(nimh, lexb, "HTML", color=BATCH, kb=0.62, loff=(0, 0))
+arrow(medline, lexb, "XML", color=BATCH, kb=0.3, loff=(0, 0))
+arrow(lexb, etl, "JSON", color=BATCH, src="t", dst="b", loff=(3.4, 0))
+arrow(etl, raw, "SQL", color=BATCH, ka=0.75, kb=0.5, loff=(0, 0))
+arrow(fea, train, "train/val/test", color=E["ml"], ka=0.8, kb=0.3, loff=(0, 0))
+arrow(art, api, "загрузка, проверка", color=E["ml"], src="b", dst="t", ka=0.88, kb=0.88, loff=(-8.5, 2.4))
+arrow(fsr, api, "онлайн-\nпризнаки", color=E["store"], kb=0.66, loff=(0, 0))
+
+# REST: asynchronous intake from the portal / chat-bot and from the MIS
+arrow(portal, intake, "REST\nPOST\n/anamnesis", color=REST, ka=0.45, kb=0.75, lw=2.0, loff=(0, 0))
+arrow(mis, intake, "REST\nPOST\n/anamnesis\n(поток\nзаписей)", color=REST, ka=0.75, kb=0.22, lw=2.0,
+      loff=(0, 0))
+# Kafka path
+arrow(intake, topics, "Kafka", color=KAFKA, src="b", dst="t", lw=2.4, loff=(4.0, 0))
+arrow(topics, cons, color=KAFKA, src="b", dst="t", lw=2.4)
+arrow(cons, pred, "запись\nбез текста", color=KAFKA, ka=0.5, kb=0.4, lw=2.0, loff=(0, 0))
+arrow(api, pred, "журнал\n(с согласия)", color=REST, src="l", dst="r", ka=0.18, kb=0.15, loff=(0, 0))
+arrow(api, prom, "/metrics", color=E["mon"], src="r", dst="l", ka=0.85, kb=0.3, loff=(0, 0))
+
+# REST, synchronous: the doctor at the appointment - routed under all groups
+y_bus = 2.4
+mx, apx = mis[0] + mis[2] / 2, api[0] + api[2] / 2
+ax.plot([mx, mx, apx], [mis[1], y_bus, y_bus], color=REST, lw=2.2, zorder=1)
+ax.add_patch(FancyArrowPatch((apx, y_bus), (apx, api[1]), arrowstyle="-|>", mutation_scale=14, color=REST,
+                             lw=2.2, zorder=1))
+ax.add_patch(FancyArrowPatch((mx, y_bus + 0.01), (mx, mis[1]), arrowstyle="-|>", mutation_scale=14,
+                             color=REST, lw=2.2, zorder=1))
+t = ax.text((mx + apx) / 2, y_bus, "REST, синхронно: врач на приёме → POST /predict (JSON) → ответ за ~50 мс",
+            ha="center", va="center", fontsize=8.6, color=REST, fontweight="bold",
+            bbox=dict(fc="white", ec="none", pad=0.6), zorder=4)
+LABELS.append(t)
+
+
+# ------------------------------------------------------------------ layout check
+def check_layout(pad=0.3):
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    inv = ax.transData.inverted()
+    errs = []
+    for t, (x, y, w, h) in FITS:
+        bb = Bbox(inv.transform(t.get_window_extent(r)))
+        if bb.x0 < x + pad or bb.x1 > x + w - pad or bb.y0 < y + pad - 0.6 or bb.y1 > y + h:
+            errs.append(f"out of box: {t.get_text()[:40]!r} {bb.bounds} vs {(x, y, w, h)}")
+    for t in LABELS:
+        bb = Bbox(inv.transform(t.get_bbox_patch().get_window_extent(r)))
+        for (x, y, w, h) in BOXES:
+            if bb.overlaps(Bbox.from_bounds(x, y, w, h)):
+                errs.append(f"label covers a box: {t.get_text()[:30]!r} vs {(x, y, w, h)}")
+        for other, _ in FITS:
+            if bb.overlaps(Bbox(inv.transform(other.get_window_extent(r)))):
+                errs.append(f"label covers text: {t.get_text()[:30]!r} vs {other.get_text()[:30]!r}")
+    if errs:
+        raise SystemExit("\n".join(errs))
+
+
+check_layout()
 out = Path(__file__).parent / "architecture.png"
 fig.savefig(out, dpi=150, bbox_inches="tight", facecolor="white")
 print(out)
