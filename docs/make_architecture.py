@@ -22,14 +22,19 @@ TRAIN = "#2F6DB5"
 REST, KAFKA, PROD = "#D62728", "#F28E00", "#9B2C8A"
 BATCH = TRAIN
 SLIDES = "--slides" in sys.argv
-FS_TITLE = 12 if SLIDES else 9.6
+FS_TITLE = 13.5 if SLIDES else 10.2
 FS_GROUP = 10.5
 # titles that need a line break at the larger slide font
 SLIDE_WRAP = {"Kaggle: исторические данные": "Kaggle:\nисторические данные",
               "Сборщик лексикона (обогащение)": "Сборщик лексикона\n(обогащение)",
               "Consumer group: 2 экземпляра": "Consumer group:\n2 экземпляра",
+              "Портал пациента,\nчат-бот": "Портал\nпациента,\nчат-бот",
+              "FastAPI: приём анамнеза": "FastAPI:\nприём анамнеза",
+              "Топики Kafka (по 3 партиции)": "Топики Kafka\n(по 3 партиции)",
+              "Feature Store online (Redis)": "Feature Store online\n(Redis)",
+              "Монитор дрейфа (PSI)": "Монитор дрейфа\n(PSI)",
               "ml.predictions\nml.model_registry · monitoring.*": "ml.predictions\nml.model_registry\nmonitoring.*"}
-FS_ARROW = 8.6 if SLIDES else 7.6
+FS_ARROW = 9.6 if SLIDES else 7.6
 
 fig, ax = plt.subplots(figsize=(23.4, 12.6))
 ax.set_xlim(0, 234)
@@ -39,6 +44,7 @@ ax.axis("off")
 FITS = []    # (text artist, (x, y, w, h)) - the text must stay inside the rectangle
 BOXES = []   # rectangles of boxes: arrow labels must not cover them
 LABELS = []  # arrow labels
+GROUP_TITLES = []  # group titles sit on the frame edge: checked with the minimal padding
 
 
 def group(x, y, w, h, title, kind):
@@ -46,6 +52,7 @@ def group(x, y, w, h, title, kind):
                                 fc=C[kind], ec=E[kind], lw=1.4, alpha=0.6, zorder=0))
     t = ax.text(x + 1.2, y + h - 1.2, title, fontsize=FS_GROUP, fontweight="bold", color=E[kind], va="top")
     FITS.append((t, (x, y, w, h)))
+    GROUP_TITLES.append(t)
 
 
 def monitor_icon(x, y, color):
@@ -176,7 +183,7 @@ adp = (B1 + 1.5, 10.3, W1 - 3, 7.6)
 ax.add_patch(FancyBboxPatch(adp[:2], adp[2], adp[3], boxstyle="round,pad=0.2,rounding_size=0.8",
                             fc="white", ec=E["live"], lw=1.1, ls="--", zorder=3))
 FITS.append((ax.text(adp[0] + adp[2] / 2, adp[1] + adp[3] / 2 if SLIDES else adp[1] + adp[3] - 1.0, "адаптер интеграции МИС" if SLIDES else "адаптер интеграции МИС\n→ JSON {patient_id, text, source}",
-                     ha="center", va="center" if SLIDES else "top", fontsize=9.6 if SLIDES else 7.9, color="#333", zorder=4, linespacing=1.3), adp))
+                     ha="center", va="center" if SLIDES else "top", fontsize=11 if SLIDES else 7.9, color="#333", zorder=4, linespacing=1.3), adp))
 
 # ------------------------------------------------------------------ 2. batch processing
 group(G2, 62, 42, 50, "2. Пакетная обработка, обогащение", "proc")
@@ -282,13 +289,14 @@ LABELS.append(t)
 
 
 # ------------------------------------------------------------------ layout check
-def check_layout(pad=0.3):
+def check_layout(box_pad=0.3):
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     inv = ax.transData.inverted()
     errs = []
     for t, (x, y, w, h) in FITS:
         bb = Bbox(inv.transform(t.get_window_extent(r)))
+        pad = 0.3 if t in GROUP_TITLES else box_pad
         if bb.x0 < x + pad or bb.x1 > x + w - pad or bb.y0 < y + pad - 0.6 or bb.y1 > y + h:
             errs.append(f"out of box: {t.get_text()[:40]!r} {bb.bounds} vs {(x, y, w, h)}")
     for t in LABELS:
@@ -303,7 +311,7 @@ def check_layout(pad=0.3):
         raise SystemExit("\n".join(errs))
 
 
-check_layout()
+check_layout(box_pad=1.0 if SLIDES else 0.3)
 out = Path(__file__).parent / ("architecture_slides.png" if SLIDES else "architecture.png")
 fig.savefig(out, dpi=150, bbox_inches="tight", facecolor="white")
 print(out)
