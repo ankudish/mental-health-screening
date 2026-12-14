@@ -1,7 +1,9 @@
-"""Draws docs/architecture.png (run: python docs/make_architecture.py).
+"""Draws docs/architecture.png for the report (run: python docs/make_architecture.py) and, with --slides,
+docs/architecture_slides.png for the presentation: the same layout with box titles only, in a larger font.
 
 Labels are in Russian; file, table, topic and endpoint names stay as they are in the code. After drawing, every
 label is checked to lie inside its box / group and no arrow label may cover a box: the script fails otherwise."""
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -19,6 +21,15 @@ E = {"src": "#4C78A8", "live": "#C2410C", "proc": "#B7791F", "kafka": "#E8A33D",
 TRAIN = "#2F6DB5"
 REST, KAFKA, PROD = "#D62728", "#F28E00", "#9B2C8A"
 BATCH = TRAIN
+SLIDES = "--slides" in sys.argv
+FS_TITLE = 12 if SLIDES else 9.6
+FS_GROUP = 10.5
+# titles that need a line break at the larger slide font
+SLIDE_WRAP = {"Kaggle: исторические данные": "Kaggle:\nисторические данные",
+              "Сборщик лексикона (обогащение)": "Сборщик лексикона\n(обогащение)",
+              "Consumer group: 2 экземпляра": "Consumer group:\n2 экземпляра",
+              "ml.predictions\nml.model_registry · monitoring.*": "ml.predictions\nml.model_registry\nmonitoring.*"}
+FS_ARROW = 8.6 if SLIDES else 7.6
 
 fig, ax = plt.subplots(figsize=(23.4, 12.6))
 ax.set_xlim(0, 234)
@@ -33,7 +44,7 @@ LABELS = []  # arrow labels
 def group(x, y, w, h, title, kind):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.4,rounding_size=1.5",
                                 fc=C[kind], ec=E[kind], lw=1.4, alpha=0.6, zorder=0))
-    t = ax.text(x + 1.2, y + h - 1.2, title, fontsize=10.5, fontweight="bold", color=E[kind], va="top")
+    t = ax.text(x + 1.2, y + h - 1.2, title, fontsize=FS_GROUP, fontweight="bold", color=E[kind], va="top")
     FITS.append((t, (x, y, w, h)))
 
 
@@ -55,6 +66,19 @@ def chat_icon(x, y, color):
 def box(x, y, w, h, title, sub="", kind="proc", icon=None, dashed=False):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1",
                                 fc="white", ec=E[kind], lw=1.5, ls="--" if dashed else "-", zorder=2))
+    BOXES.append((x, y, w, h))
+    if SLIDES:  # titles only
+        title = SLIDE_WRAP.get(title, title)
+        ty = y + h / 2 if not icon else y + h - 6.0
+        if icon:
+            icon(x + 1.2, ty - 2.2, E[kind])
+            t = ax.text(x + 6.8, ty, title, ha="left", va="center", fontsize=FS_TITLE, fontweight="bold",
+                        zorder=3, linespacing=1.15)
+        else:
+            t = ax.text(x + w / 2, ty, title, ha="center", va="center", fontsize=FS_TITLE, fontweight="bold",
+                        zorder=3, linespacing=1.15)
+        FITS.append((t, (x, y, w, h)))
+        return (x, y, w, h)
     n_title = title.count("\n") + 1
     if icon:
         icon(x + 1.2, y + h - 5.0, E[kind])
@@ -62,14 +86,13 @@ def box(x, y, w, h, title, sub="", kind="proc", icon=None, dashed=False):
         sx = x + 1.4
     else:
         tx, ha, sx = x + w / 2, "center", x + w / 2
-    t = ax.text(tx, y + h - 1.5, title, ha=ha, va="top", fontsize=9.6, fontweight="bold", zorder=3,
+    t = ax.text(tx, y + h - 1.5, title, ha=ha, va="top", fontsize=FS_TITLE, fontweight="bold", zorder=3,
                 linespacing=1.15)
     FITS.append((t, (x, y, w, h)))
     if sub:
         top = y + h - 1.5 - max(n_title * 2.05, 4.6 if icon else 0) - 0.8
         s = ax.text(sx, top, sub, ha=ha, va="top", fontsize=7.9, color="#333", zorder=3, linespacing=1.3)
         FITS.append((s, (x, y, w, h)))
-    BOXES.append((x, y, w, h))
     return (x, y, w, h)
 
 
@@ -79,12 +102,12 @@ def _anchor(b, side, k=0.5):
 
 
 def arrow(a, b, label="", color=BATCH, src="r", dst="l", ka=0.5, kb=0.5, ls="-", lw=1.4, rad=0.0, both=False,
-          loff=(0, 1.1), fs=7.6):
+          loff=(0, 1.1), fs=None):
     p1, p2 = _anchor(a, src, ka), _anchor(b, dst, kb)
     ax.add_patch(FancyArrowPatch(p1, p2, arrowstyle="<|-|>" if both else "-|>", mutation_scale=13, color=color,
                                  lw=lw, ls=ls, connectionstyle=f"arc3,rad={rad}", zorder=1))
     if label:
-        t = ax.text((p1[0] + p2[0]) / 2 + loff[0], (p1[1] + p2[1]) / 2 + loff[1], label, fontsize=fs,
+        t = ax.text((p1[0] + p2[0]) / 2 + loff[0], (p1[1] + p2[1]) / 2 + loff[1], label, fontsize=fs or FS_ARROW,
                     ha="center", va="center", color=color, fontweight="bold", linespacing=1.15,
                     bbox=dict(fc="white", ec="none", alpha=0.95, pad=0.6), zorder=4)
         LABELS.append(t)
@@ -113,8 +136,8 @@ def _width(t):
 
 rows = []
 for y, head, entries in LEGEND:
-    h = ax.text(0, y, head, va="center", fontsize=9.2, fontweight="bold")
-    items = [(c, ls, ax.text(0, y, txt, va="center", fontsize=9)) for c, ls, txt in entries]
+    h = ax.text(0, y, head, va="center", fontsize=10 if SLIDES else 9.2, fontweight="bold")
+    items = [(c, ls, ax.text(0, y, txt, va="center", fontsize=9.8 if SLIDES else 9)) for c, ls, txt in entries]
     rows.append((y, h, _width(h), [(c, ls, t, _width(t)) for c, ls, t in items]))
 row_w = [hw + 3 + sum(6 + w for *_, w in it) + 4 * (len(it) - 1) for _, _, hw, it in rows]
 lx0 = 117 - max(row_w) / 2
@@ -152,8 +175,8 @@ mis = box(B1, 9, W1, 24, "МИС клиники",
 adp = (B1 + 1.5, 10.3, W1 - 3, 7.6)
 ax.add_patch(FancyBboxPatch(adp[:2], adp[2], adp[3], boxstyle="round,pad=0.2,rounding_size=0.8",
                             fc="white", ec=E["live"], lw=1.1, ls="--", zorder=3))
-FITS.append((ax.text(adp[0] + adp[2] / 2, adp[1] + adp[3] - 1.0, "адаптер интеграции МИС\n→ JSON {patient_id, text, source}",
-                     ha="center", va="top", fontsize=7.9, color="#333", zorder=4, linespacing=1.3), adp))
+FITS.append((ax.text(adp[0] + adp[2] / 2, adp[1] + adp[3] / 2 if SLIDES else adp[1] + adp[3] - 1.0, "адаптер интеграции МИС" if SLIDES else "адаптер интеграции МИС\n→ JSON {patient_id, text, source}",
+                     ha="center", va="center" if SLIDES else "top", fontsize=9.6 if SLIDES else 7.9, color="#333", zorder=4, linespacing=1.3), adp))
 
 # ------------------------------------------------------------------ 2. batch processing
 group(G2, 62, 42, 50, "2. Пакетная обработка, обогащение", "proc")
@@ -165,7 +188,7 @@ lexb = box(B2, 65, W2, 19, "Сборщик лексикона (обогащен�
            "log-odds → 3 × 80 термов на состояние\n→ condition_lexicon.json\n(версия + sha256), раз в квартал", "proc")
 
 # ------------------------------------------------------------------ 3. intake + Kafka
-group(G2, 6, 42, 52, "3. Приём анамнеза и Kafka (KRaft)", "kafka")
+group(G2, 6, 42, 52, "3. Приём анамнеза и Kafka", "kafka")
 intake = box(B2, 37, W2, 15, "FastAPI: приём анамнеза",
              "POST /anamnesis (JSON) → 202 + ключ\nмодель выбирает топик: priority / standard\n"
              "Kafka producer, идемпотентный", "kafka")
@@ -232,9 +255,9 @@ arrow(fea, train, "train/val/test", color=TRAIN, ka=0.8, kb=0.3, loff=(0, 0))
 arrow(art, api, "выкладка модели", color=TRAIN, src="b", dst="t", ka=0.88, kb=0.88, loff=(-8.5, 2.4))
 arrow(fsr, api, "онлайн-\nпризнаки", color=PROD, kb=0.66, loff=(0, 0))
 
-# REST: asynchronous intake from the portal / chat-bot and from the MIS
+# REST into the queue: portal / chat-bot and batch exports from the MIS (not the doctor at the appointment)
 arrow(portal, intake, "REST\nPOST\n/anamnesis", color=REST, ka=0.45, kb=0.75, lw=2.0, loff=(0, 0))
-arrow(mis, intake, "REST\nPOST\n/anamnesis\n(поток\nзаписей)", color=REST, ka=0.75, kb=0.22, lw=2.0,
+arrow(mis, intake, "пакетные\nвыгрузки:\nREST\n/anamnesis", color=REST, ka=0.75, kb=0.22, lw=2.0,
       loff=(0, 0))
 # Kafka path
 arrow(intake, topics, "Kafka", color=KAFKA, src="b", dst="t", lw=2.4, loff=(4.0, 0))
@@ -246,13 +269,14 @@ arrow(api, prom, "/metrics", color=PROD, src="r", dst="l", ka=0.85, kb=0.3, loff
 # REST, synchronous: the doctor at the appointment - routed under all groups
 y_bus = 2.4
 mx, apx = mis[0] + mis[2] / 2, api[0] + api[2] / 2
-ax.plot([mx, mx, apx], [mis[1], y_bus, y_bus], color=REST, lw=2.2, zorder=1)
-ax.add_patch(FancyArrowPatch((apx, y_bus), (apx, api[1]), arrowstyle="-|>", mutation_scale=14, color=REST,
-                             lw=2.2, zorder=1))
-ax.add_patch(FancyArrowPatch((mx, y_bus + 0.01), (mx, mis[1]), arrowstyle="-|>", mutation_scale=14,
-                             color=REST, lw=2.2, zorder=1))
-t = ax.text((mx + apx) / 2, y_bus, "REST, синхронно: врач на приёме → POST /predict (JSON) → ответ за ~50 мс",
-            ha="center", va="center", fontsize=8.6, color=REST, fontweight="bold",
+ax.plot([mx, mx, apx], [mis[1], y_bus, y_bus], color=REST, lw=3.0, zorder=1)
+ax.add_patch(FancyArrowPatch((apx, y_bus), (apx, api[1]), arrowstyle="-|>", mutation_scale=16, color=REST,
+                             lw=3.0, zorder=1))
+ax.add_patch(FancyArrowPatch((mx, y_bus + 0.01), (mx, mis[1]), arrowstyle="-|>", mutation_scale=16,
+                             color=REST, lw=3.0, zorder=1))
+t = ax.text((mx + apx) / 2, y_bus,
+            "врач на приёме: REST POST /predict, синхронно, без Kafka → ответ за ~50 мс",
+            ha="center", va="center", fontsize=10 if SLIDES else 9, color=REST, fontweight="bold",
             bbox=dict(fc="white", ec="none", pad=0.6), zorder=4)
 LABELS.append(t)
 
@@ -280,6 +304,6 @@ def check_layout(pad=0.3):
 
 
 check_layout()
-out = Path(__file__).parent / "architecture.png"
+out = Path(__file__).parent / ("architecture_slides.png" if SLIDES else "architecture.png")
 fig.savefig(out, dpi=150, bbox_inches="tight", facecolor="white")
 print(out)
