@@ -41,7 +41,15 @@ def structure_summary(raw: pd.DataFrame) -> dict:
         "duplicated_texts": int(raw.duplicated(["dataset", "text"]).sum()),
         "status_counts": raw.groupby("dataset")["status"].value_counts().unstack(0).fillna(0).astype(int).to_dict(),
         "words_describe": lens.describe().round(2).to_dict(),
+        "words_iqr": words_iqr(lens),
     }
+
+
+def words_iqr(lens: pd.Series) -> dict:
+    """Tukey's rule on raw word counts: texts above Q3 + 1.5*IQR are length outliers."""
+    q1, q3 = lens.quantile([0.25, 0.75])
+    upper = q3 + 1.5 * (q3 - q1)
+    return {"q1": float(q1), "q3": float(q3), "upper_fence": float(upper), "n_above": int((lens > upper).sum())}
 
 
 def class_balance(df: pd.DataFrame) -> dict:
@@ -104,7 +112,7 @@ def fig_feature_by_class(df):
         m = df.groupby("label")[f].mean().reindex(ORDER)
         ax.bar(m.index, m.values, color=[PALETTE[k] for k in m.index]); ax.set_title(f)
         ax.tick_params(axis="x", labelsize=8)
-    fig.suptitle("Mean psycholinguistic features by class", fontweight="bold")
+    fig.suptitle("Mean psycholinguistic features and lex_suicidal (lexicon) by class", fontweight="bold")
     save(fig, FIGURES_DIR / "eda_features_by_class.png")
 
 

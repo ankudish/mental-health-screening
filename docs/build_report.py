@@ -17,6 +17,12 @@ FIG = ROOT / "docs" / "figures"
 load = lambda p: json.loads((R / p).read_text(encoding="utf-8"))  # noqa: E731
 
 etl, eda = load("etl_summary.json"), load("eda_summary.json")
+wiq = eda["structure"]["words_iqr"]
+
+
+def sp(n) -> str:
+    """Integer with a non-breaking space as the thousands separator: 9684 -> '9 684'."""
+    return f"{int(n):,}".replace(",", "&nbsp;")
 base, cmp_, tun, fin = (load("experiments/baseline.json"), load("experiments/compare_default.json"),
                         load("experiments/tuning.json"), load("experiments/final.json"))
 hyp, ab = load("hypotheses.json"), load("ab_test.json")
@@ -269,8 +275,8 @@ def build_html() -> str:
 <h3>3.4 Ограничения и допущения</h3>
 <div class="two" style="font-size: 9pt"><div>
 <b>Ограничения</b><ul>
-<li>Датасет состоит из англоязычных постов в соцсетях (Reddit, Twitter), а не из клинических анамнезов; модель работает только с английским языком.</li>
-<li>Разметка датасета шумная: метки присвоены по тематике сообщества, а не подтверждены специалистом.</li>
+<li>Датасет состоит из англоязычных пользовательских постов, а не из клинических анамнезов; модель работает только с английским языком.</li>
+<li>Разметка датасета шумная: метки не подтверждены клиническим диагнозом специалиста.</li>
 <li>Распознаются только признаки трёх состояний (тревожность, депрессия, суицидальные мысли); другие расстройства не покрыты.</li>
 <li>Модель видит только текст: нет истории наблюдений, демографии и клинического контекста.</li>
 <li>Проверить справедливость (fairness) по демографическим группам нельзя: в данных нет таких атрибутов.</li>
@@ -310,7 +316,7 @@ def build_html() -> str:
 <h2>5. Анализ данных</h2>
 <h3>5.1 Датасет</h3>
 <p><b>Mental Health Text Classification Dataset</b>: два файла. <code>mental_health_unbalanced.csv</code> — {etl['raw_rows']['unbalanced']:,} постов
-(Reddit, Twitter) с метками Normal / Depression / Suicidal / Anxiety; <code>mental_health_combined_test.csv</code> — {etl['raw_rows']['combined_test']}
+с метками Normal / Depression / Suicidal / Anxiety; <code>mental_health_combined_test.csv</code> — {etl['raw_rows']['combined_test']}
 текстов, по 248 на класс. Поля: <code>text</code> (свободный текст), <code>status</code> (метка), в первом файле ещё <code>Unique_ID</code>.
 Пропусков нет. Длина текста: медиана {eda['structure']['words_describe']['50%']:.0f} слов, среднее {eda['structure']['words_describe']['mean']:.0f},
 максимум {eda['structure']['words_describe']['max']:.0f} — распределение сильно скошено.</p>
@@ -326,7 +332,7 @@ def build_html() -> str:
 написанные простым языком, близким к языку пациентов: 15 страниц о депрессии, тревожных расстройствах и суициде → 80 наиболее
 специфичных термов на состояние по log-odds. Лексикон версионируется (дата + sha256), версия записывается в карточку модели, и API
 не загрузит модель, обученную с другим лексиконом. Пересборка — раз в квартал или при изменении источников, затем ETL, переобучение и сравнение моделей.</p>
-<div class="two">{img("eda_features_by_class.png", "100%", "Рис. 4. Средние значения психолингвистических признаков по классам")}{img("eda_correlations.png", "86%", "Рис. 5. Корреляции Спирмена")}</div>
+<div class="two">{img("eda_features_by_class.png", "100%", "Рис. 4. Средние значения психолингвистических признаков и лексиконного признака lex_suicidal по классам")}{img("eda_correlations.png", "86%", "Рис. 5. Корреляции Спирмена")}</div>
 <p>Самая сильная связь с целевой — у длины текста (ρ = {eda['correlations']['target_spearman']['n_words']:.2f}) и TTR
 (ρ = {eda['correlations']['target_spearman']['type_token_ratio']:.2f}). Далее идут негативная лексика ({eda['correlations']['target_spearman']['neg_emotion_ratio']:.2f}),
 абсолютистские слова ({eda['correlations']['target_spearman']['absolutist_ratio']:.2f}), суицидальный лексикон ({eda['correlations']['target_spearman']['lex_suicidal']:.2f})
@@ -340,7 +346,7 @@ def build_html() -> str:
     ["Шум в тексте: HTML-сущности, Unicode, URL, упоминания, «sooooo»", "<code>clean_text</code>: unescape, NFKC, lower, URL/e-mail/@user → токены, сжатие повторов", "единая функция для ETL и инференса — нет training/serving skew"],
     ["Пропуски и бессодержательные тексты", "удаление пустых текстов, текстов без букв и неизвестных меток", f"{cl['dropped_missing_text']} пустых, {cl['dropped_uninformative']} бессодержательных"],
     ["Дубликаты, в т.ч. с конфликтующими метками", "дедупликация по очищенному тексту; конфликтующие удаляются полностью", f"−{cl['dropped_exact_duplicates']} дубликатов, −{cl['dropped_conflicting_label_duplicates']} конфликтных"],
-    ["Выбросы по длине (IQR: {} текстов длиннее 256 слов, максимум 9 684)".format(1422), "усечение до 600 слов + лог-преобразование длины; на лог-шкале по IQR выбросов нет", f"усечено {cl['truncated_long_texts']} текстов"],
+    [f"Выбросы по длине в исходных данных (правило IQR: длиннее Q3 + 1,5·IQR = {wiq['upper_fence']:.0f} слов — {sp(wiq['n_above'])} текстов, максимум {sp(eda['structure']['words_describe']['max'])})", "усечение до 600 слов + лог-преобразование длины; в очищенных данных на лог-шкале выбросов по IQR нет", f"усечено {cl['truncated_long_texts']} текстов"],
     ["<b>Утечка:</b> половина external-набора дословно есть в обучающем файле", "удаление этих текстов из обучающего пула", f"−{cl['dropped_train_rows_leaking_into_external_test']} строк; external стал честным hold-out"],
     ["Смещение по длине: Normal-тексты короткие, длинные почти всегда с расстройством", "диагностика в анализе ошибок; ограничение описано в выводах", "основной источник FP (длинные Normal) и FN (короткие)"],
     ["Нет временных меток", "детерминированный синтетический <code>event_ts</code> (2024 г.) для point-in-time в Feature Store", "backfill и выборка «на момент» работают"],

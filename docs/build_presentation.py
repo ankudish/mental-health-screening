@@ -68,7 +68,7 @@ add("Проектные требования и их реализация", f"""
 add("Архитектура решения", img_tag(ROOT / "docs" / "architecture.png", "max-height:150mm"))
 
 add("Данные и EDA", f"""<div class="cols"><div>
-<ul><li><b>{etl['raw_rows']['unbalanced']:,}</b> постов (Reddit, Twitter) + <b>{etl['raw_rows']['combined_test']}</b> в сбалансированном наборе</li>
+<ul><li><b>{etl['raw_rows']['unbalanced']:,}</b> постов + <b>{etl['raw_rows']['combined_test']}</b> в сбалансированном наборе</li>
 <li>Классы: Normal 37 %, Depression 29 %, Suicidal 23 %, Anxiety 11 %; расстройство — 63 %</li>
 <li>Длина: медиана 48 слов, максимум 9 684 → усечение до 600 слов и log-преобразование</li>
 <li>Сильнейшие сигналы: длина (ρ = 0.66), TTR (−0.64), негативная лексика (0.45), абсолютистские слова (0.41)</li>
