@@ -1,0 +1,301 @@
+{
+  "selection": "best val macro-F1 within and across algorithms",
+  "labels": [
+    "Normal",
+    "Anxiety",
+    "Depression",
+    "Suicidal"
+  ],
+  "winner_on_val": "lightgbm",
+  "results": {
+    "logreg": {
+      "grid": [
+        {
+          "params": {
+            "C": 1.0
+          },
+          "val_macro_f1": 0.7826954792878437,
+          "fit_sec": 16.5
+        },
+        {
+          "params": {
+            "C": 3.0
+          },
+          "val_macro_f1": 0.7924438195103386,
+          "fit_sec": 22.1
+        },
+        {
+          "params": {
+            "C": 10.0
+          },
+          "val_macro_f1": 0.7864223944874624,
+          "fit_sec": 30.0
+        }
+      ],
+      "best_params": {
+        "C": 3.0
+      },
+      "val_macro_f1": 0.7924438195103386,
+      "has_probabilities": true,
+      "test": {
+        "macro_f1": 0.7957865759845235,
+        "f1": {
+          "Normal": 0.9263,
+          "Anxiety": 0.8312,
+          "Depression": 0.7264,
+          "Suicidal": 0.6993
+        },
+        "recall": {
+          "Normal": 0.9392,
+          "Anxiety": 0.8748,
+          "Depression": 0.6957,
+          "Suicidal": 0.704
+        }
+      },
+      "external": {
+        "macro_f1": 0.6864363355391692,
+        "f1": {
+          "Normal": 0.7984,
+          "Anxiety": 0.7689,
+          "Depression": 0.5505,
+          "Suicidal": 0.628
+        },
+        "recall": {
+          "Normal": 0.7823,
+          "Anxiety": 0.8185,
+          "Depression": 0.5605,
+          "Suicidal": 0.5887
+        }
+      }
+    },
+    "linear_svm": {
+      "grid": [
+        {
+          "params": {
+            "C": 0.1
+          },
+          "val_macro_f1": 0.7839274891265824,
+          "fit_sec": 187.7
+        },
+        {
+          "params": {
+            "C": 0.3
+          },
+          "val_macro_f1": 0.7924674667042255,
+          "fit_sec": 216.6
+        },
+        {
+          "params": {
+            "C": 1.0
+          },
+          "val_macro_f1": 0.7852277192324915,
+          "fit_sec": 174.5
+        }
+      ],
+      "best_params": {
+        "C": 0.3
+      },
+      "val_macro_f1": 0.7924674667042255,
+      "has_probabilities": false,
+      "test": {
+        "macro_f1": 0.7945481035358773,
+        "f1": {
+          "Normal": 0.9259,
+          "Anxiety": 0.8256,
+          "Depression": 0.7241,
+          "Suicidal": 0.7026
+        },
+        "recall": {
+          "Normal": 0.9526,
+          "Anxiety": 0.8473,
+          "Depression": 0.6882,
+          "Suicidal": 0.7058
+        }
+      },
+      "external": {
+        "macro_f1": 0.7057993752190257,
+        "f1": {
+          "Normal": 0.8078,
+          "Anxiety": 0.7945,
+          "Depression": 0.5755,
+          "Suicidal": 0.6454
+        },
+        "recall": {
+          "Normal": 0.8306,
+          "Anxiety": 0.8105,
+          "Depression": 0.5766,
+          "Suicidal": 0.6129
+        }
+      },
+      "vs_logreg": {
+        "test": {
+          "diff": -0.0012384724486461662,
+          "ci95": [
+            -0.005999265569323184,
+            0.004102495199931033
+          ]
+        },
+        "external": {
+          "diff": 0.01936303967985653,
+          "ci95": [
+            0.005083713166430826,
+            0.032854647298008695
+          ]
+        }
+      }
+    },
+    "lightgbm": {
+      "grid": [
+        {
+          "params": {
+            "n_estimators": 400,
+            "learning_rate": 0.1,
+            "num_leaves": 31
+          },
+          "val_macro_f1": 0.8175453371791628,
+          "fit_sec": 277.3
+        },
+        {
+          "params": {
+            "n_estimators": 800,
+            "learning_rate": 0.05,
+            "num_leaves": 31
+          },
+          "val_macro_f1": 0.8214715120916403,
+          "fit_sec": 539.8
+        },
+        {
+          "params": {
+            "n_estimators": 400,
+            "learning_rate": 0.1,
+            "num_leaves": 63
+          },
+          "val_macro_f1": 0.8210078279152476,
+          "fit_sec": 393.2
+        }
+      ],
+      "best_params": {
+        "n_estimators": 800,
+        "learning_rate": 0.05,
+        "num_leaves": 31
+      },
+      "val_macro_f1": 0.8214715120916403,
+      "has_probabilities": true,
+      "test": {
+        "macro_f1": 0.8210424502035598,
+        "f1": {
+          "Normal": 0.9387,
+          "Anxiety": 0.8564,
+          "Depression": 0.7562,
+          "Suicidal": 0.7329
+        },
+        "recall": {
+          "Normal": 0.95,
+          "Anxiety": 0.8586,
+          "Depression": 0.7317,
+          "Suicidal": 0.7485
+        }
+      },
+      "external": {
+        "macro_f1": 0.8069676075254223,
+        "f1": {
+          "Normal": 0.834,
+          "Anxiety": 0.811,
+          "Depression": 0.7598,
+          "Suicidal": 0.823
+        },
+        "recall": {
+          "Normal": 0.7903,
+          "Anxiety": 0.8306,
+          "Depression": 0.8226,
+          "Suicidal": 0.7782
+        }
+      },
+      "vs_logreg": {
+        "test": {
+          "diff": 0.0252558742190363,
+          "ci95": [
+            0.017039207683190692,
+            0.033973595714498275
+          ]
+        },
+        "external": {
+          "diff": 0.12053127198625313,
+          "ci95": [
+            0.09595668281125795,
+            0.14747251025892977
+          ]
+        }
+      }
+    },
+    "mlp": {
+      "grid": [
+        {
+          "params": {
+            "alpha": 0.001
+          },
+          "val_macro_f1": 0.7655608739082773,
+          "fit_sec": 43.5
+        },
+        {
+          "params": {
+            "alpha": 0.008
+          },
+          "val_macro_f1": 0.7660423192653828,
+          "fit_sec": 49.3
+        }
+      ],
+      "best_params": {
+        "alpha": 0.008
+      },
+      "val_macro_f1": 0.7660423192653828,
+      "has_probabilities": true,
+      "test": {
+        "macro_f1": 0.7710430011889788,
+        "f1": {
+          "Normal": 0.9058,
+          "Anxiety": 0.8092,
+          "Depression": 0.7056,
+          "Suicidal": 0.6636
+        },
+        "recall": {
+          "Normal": 0.9392,
+          "Anxiety": 0.791,
+          "Depression": 0.6891,
+          "Suicidal": 0.651
+        }
+      },
+      "external": {
+        "macro_f1": 0.6739908225930904,
+        "f1": {
+          "Normal": 0.759,
+          "Anxiety": 0.7641,
+          "Depression": 0.5581,
+          "Suicidal": 0.6147
+        },
+        "recall": {
+          "Normal": 0.8065,
+          "Anxiety": 0.7379,
+          "Depression": 0.5806,
+          "Suicidal": 0.5726
+        }
+      },
+      "vs_logreg": {
+        "test": {
+          "diff": -0.024743574795544676,
+          "ci95": [
+            -0.0341161209258067,
+            -0.016009503021004755
+          ]
+        },
+        "external": {
+          "diff": -0.012445512946078763,
+          "ci95": [
+            -0.039305719609690884,
+            0.01593895057662415
+          ]
+        }
+      }
+    }
+  }
+}
