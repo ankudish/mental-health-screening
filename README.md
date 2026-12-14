@@ -69,7 +69,7 @@
 ├── deployment/         Dockerfile, Prometheus, alert rules
 ├── models/             артефакты модели + model_card.json (версии, sha256, метрики)
 ├── reports/            JSON с результатами ETL, EDA, экспериментов, гипотез и A/B
-└── docs/               architecture.png, experiment_plan.md, report.pdf, presentation.pdf
+└── docs/               architecture.png, experiment_plan.md, report.pdf, presentation.pdf / .pptx
 ```
 
 ## Быстрый старт
@@ -180,6 +180,7 @@ pytest -m "not integration"             # только unit
 * [docs/architecture.png](docs/architecture.png): архитектурная диаграмма (1.2)
 * [docs/experiment_plan.md](docs/experiment_plan.md): гипотезы и дизайн A/B-теста (1.3)
 * [docs/report.pdf](docs/report.pdf): отчёт (требования, ограничения и допущения — раздел 3) · [docs/presentation.pdf](docs/presentation.pdf): презентация
+* [docs/presentation.pptx](docs/presentation.pptx): та же презентация в редактируемом виде (Keynote / PowerPoint: текст, таблицы и графики — нативные объекты); пересборка — `python docs/build_pptx.py`
 * [models/model_card.json](models/model_card.json): версия модели, гиперпараметры, метрики, sha256, версии библиотек
 
 ## Важно

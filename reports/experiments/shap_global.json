@@ -1,0 +1,83 @@
+{
+ "model": "1.0.0",
+ "split": "test",
+ "n_rows": 3000,
+ "unit": "mean |TreeSHAP| (log-odds)",
+ "top": [
+  {
+   "feature": "log_n_words",
+   "kind": "num",
+   "mean_abs_shap": 0.8797
+  },
+  {
+   "feature": "type_token_ratio",
+   "kind": "num",
+   "mean_abs_shap": 0.5752
+  },
+  {
+   "feature": "depression",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.4959
+  },
+  {
+   "feature": "upper_ratio",
+   "kind": "num",
+   "mean_abs_shap": 0.4223
+  },
+  {
+   "feature": "neg_emotion_ratio",
+   "kind": "num",
+   "mean_abs_shap": 0.3791
+  },
+  {
+   "feature": "do not",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.3572
+  },
+  {
+   "feature": "i am",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.3036
+  },
+  {
+   "feature": "i cannot",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.2662
+  },
+  {
+   "feature": "has_suicidal_kw",
+   "kind": "num",
+   "mean_abs_shap": 0.2562
+  },
+  {
+   "feature": "feel",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.2122
+  },
+  {
+   "feature": "anxiety",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.2095
+  },
+  {
+   "feature": "just",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.205
+  },
+  {
+   "feature": "cannot",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.1916
+  },
+  {
+   "feature": "life",
+   "kind": "tfidf",
+   "mean_abs_shap": 0.177
+  },
+  {
+   "feature": "first_person_sg_ratio",
+   "kind": "num",
+   "mean_abs_shap": 0.1674
+  }
+ ]
+}

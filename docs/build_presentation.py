@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from docs.build_report import (AB_SS, NAMES, RC, drift, pv, ab, base, card, cl, cmp_, cond, cov, etl, f, fin, hyp, img_tag,  # noqa: E402
-                               lat, latx, pct, sel, stream, tun)
+                               lat, latx, pct, rt, sel, stream, tun)
 from docs.pdf import html_to_pdf  # noqa: E402
 
 T, X = fin["test"], fin["external"]
@@ -57,7 +57,7 @@ add("Бизнес-задача и требования", f"""
 add("Проектные требования и их реализация", f"""
 {tbl(["Требование", "Реализация"], [
     ["Объяснение результатов (FR-08)", "топ-5 признаков с вкладом (TreeSHAP) в каждом ответе API"],
-    ["Защита персональных и медицинских данных", "ключ <code>X-API-Key</code>; текст не хранится; псевдонимизация ID (HMAC-SHA256); всё внутри контура, без внешних сервисов"],
+    ["Защита персональных и медицинских данных", "ключ <code>X-API-Key</code>; в БД — без текста, ID псевдонимизирован (HMAC-SHA256); всё внутри контура. Исходное сообщение с текстом и ID хранится в Kafka 7 дней (срок топика по умолчанию)"],
     ["Повторное обучение (FR-10)", "ETL → обучение → реестр <code>ml.model_registry</code> → <code>POST /model/reload</code> без перезапуска"],
     ["Сохранение результатов (FR-09)", "<code>/predict</code>: только при <code>consent_to_store = true</code>; <code>/anamnesis</code>: всегда (очередь специалиста); без текста, с псевдонимом"],
     ["Интеграция с ИС здравоохранения", "REST API (OpenAPI) и Kafka-топики; Docker Compose"],
@@ -107,13 +107,13 @@ add("Feature Store и обогащение через веб-скрейпинг"
 
 add("Методология экспериментов", f"""<div class="cols"><div><ul>
 <li><b>Baseline v0</b>: TF-IDF (1–2-граммы) + LogReg с параметрами по умолчанию</li>
-<li><b>Кандидаты</b>: LogReg, Linear SVM, LightGBM (TF-IDF + 13 числовых признаков), MLP (TF-IDF → SVD → NN)</li>
+<li><b>Кандидаты</b>: LogReg, Linear SVM и LightGBM — TF-IDF + 13 числовых признаков; MLP — TF-IDF → SVD → NN</li>
 <li><b>Подбор</b>: RandomizedSearchCV, стратифицированная 3-fold CV на train; ROC-AUC (refit), PR-AUC, FPR@Recall .85</li>
 <li><b>Порог</b> — на val; финальная оценка — test и external с bootstrap-ДИ</li>
 <li><b>Выбор</b>: требования → min FPR@Recall .85 → ROC-AUC → латентность и интерпретируемость</li></ul></div><div>
 {tbl(["", "Гипотеза", "Метод"], [["H1", "требования на test", "bootstrap-ДИ"], ["H2", "больше «I / me / my» при расстройстве", "U-тест Манна–Уитни"],
      ["H3", "признаки + лексикон повышают PR-AUC", "парный bootstrap"], ["H4", "нелинейная модель лучше линейной", "тест Макнемара"],
-     ["H5", "перенос на внешний набор", "bootstrap-ДИ"]])}</div></div>""")
+     ["H5", "перенос на внешний набор", "bootstrap-ДИ"], ["H6", "сдвиг домена лечится перекалибровкой порога", "50/50 по external"]])}</div></div>""")
 
 cmp_rows = [[NAMES[m], f(cmp_[m]["val"]["roc_auc"], 4), f(tun[m]["val"]["roc_auc"], 4), f(cmp_[m]["val"]["fpr_at_recall_0.85"], 4),
              f(tun[m]["val"]["fpr_at_recall_0.85"], 4), f(tun[m]["cv_best"]["roc_auc"], 4)] for m in tun]
@@ -145,9 +145,9 @@ Anxiety {pct(ea['by_class']['Anxiety']['detected_as_disorder'])}</li>
 <li><b>FN</b> — короткие тексты: FN-rate {pct(ea['by_length']['[0, 10)']['fn_rate'])} при &lt; 10 слов (медиана FN — {ea['fn_median_words']:.0f} слов)</li>
 <li><b>FP</b> — длинные Normal-тексты: FP-rate {pct(ea['by_length']['[100, 300)']['fp_rate'])} при 100–300 словах</li>
 <li>Причина — смещение датасета: Normal ≈ короткие твиты</li>
-<li>Калибровка вероятностей близка к диагонали, поэтому вероятность можно показывать врачу</li></ul>
+<li>Калибровка вероятностей на test близка к диагонали, поэтому вероятность можно показывать врачу</li></ul>
 {img_tag(ROOT / "docs/figures/final_calibration.png", "height:58mm")}
-</div><div>{img_tag(ROOT / "docs/figures/logreg_top_terms.png", "width:100%")}</div></div>""")
+</div><div>{img_tag(ROOT / "docs/figures/final_shap_global.png", "width:100%")}</div></div>""")
 
 abs_ = ab["offline_simulation_test"]
 add("Гипотезы и A/B-тест", f"""<div class="cols"><div>
@@ -171,9 +171,10 @@ if stream:
     stream_li = (f"<li>Живой прогон: {stream['produced']['sent']} сообщений → 2 консьюмера → {stream['db']['rows']} строк в БД без дублей; "
                  f"live Recall {f(stream['db']['recall'])}, FPR {f(stream['db']['fpr'])}</li>")
 add("Развёртывание: API, Kafka, мониторинг", f"""<div class="cols"><div>
-<h3>FastAPI</h3><ul><li><code>/predict</code>, <code>/predict/batch</code>, <code>/features/{{id}}</code>, <code>/model/info</code>, <code>/health</code>, <code>/metrics</code></li>
+<h3>FastAPI</h3><ul><li>Синхронно: <code>/predict</code>, <code>/predict/batch</code>; асинхронно: <code>POST /anamnesis</code> → Kafka, <code>GET /anamnesis/{{key}}</code></li>
+<li>Сервис: <code>/model/reload</code>, <code>/model/info</code>, <code>/features/{{id}}</code>, <code>/health</code>, <code>/metrics</code></li>
 <li>Pydantic-валидация, дисклеймер, уровень риска, журнал предсказаний в <code>ml.predictions</code></li></ul>
-<h3>Kafka (KRaft)</h3><ul><li>Producer: priority / standard решает модель (P(Suicidal) ≥ порога с val), key = entity_id, idempotence, retries, async</li>
+<h3>Kafka (KRaft)</h3><ul><li>Producer: priority / standard решает модель (P(расстройство) ≥ порога и P(Suicidal) ≥ {rt['priority_threshold']}, подобрано на val; без модели — ключевые слова), key = entity_id, idempotence, retries</li>
 <li>Одна consumer group из 2 экземпляров: ручной commit <b>после</b> транзакции в PostgreSQL, rewind при сбое, DLQ, идемпотентный sink</li>{stream_li}</ul>
 </div><div><h3>Мониторинг</h3><ul><li>Prometheus: латентность, RPS, 5xx, доля положительных, распределение вероятностей</li>
 <li>Alert rules: p95 &gt; 300 мс, сдвиг доли положительных, ошибки &gt; 1 %</li><li>PSI-дрейф признаков → <code>monitoring.drift_reports</code></li></ul>

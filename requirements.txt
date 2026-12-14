@@ -23,6 +23,7 @@ httpx==0.28.0
 requests==2.32.3
 beautifulsoup4==4.12.3
 # --- viz / notebooks ---
+python-pptx==1.0.2
 matplotlib==3.9.2
 seaborn==0.13.2
 nbformat==5.10.4
