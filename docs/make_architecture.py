@@ -11,11 +11,14 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 
-C = {"src": "#E8F1FB", "proc": "#FFF4E0", "kafka": "#FFF4E0", "store": "#E9F7EF", "ml": "#F3E8FB",
+C = {"src": "#E8F1FB", "live": "#FDEFE7", "proc": "#FFF4E0", "kafka": "#FFF4E0", "store": "#E9F7EF", "ml": "#F3E8FB",
      "serve": "#FDECEC", "mon": "#EEF0F2"}
-E = {"src": "#4C78A8", "proc": "#B7791F", "kafka": "#E8A33D", "store": "#3B9B5E", "ml": "#8E5CC2",
+E = {"src": "#4C78A8", "live": "#C2410C", "proc": "#B7791F", "kafka": "#E8A33D", "store": "#3B9B5E", "ml": "#8E5CC2",
      "serve": "#D45050", "mon": "#6B7280"}
-REST, KAFKA, BATCH = "#D45050", "#E08A00", "#4B5563"
+# arrows: training / model preparation (offline) vs production (online)
+TRAIN = "#2F6DB5"
+REST, KAFKA, PROD = "#D62728", "#F28E00", "#9B2C8A"
+BATCH = TRAIN
 
 fig, ax = plt.subplots(figsize=(23.4, 12.6))
 ax.set_xlim(0, 234)
@@ -90,23 +93,38 @@ def arrow(a, b, label="", color=BATCH, src="r", dst="l", ka=0.5, kb=0.5, ls="-",
 # ------------------------------------------------------------------ title + legend
 ax.text(117, 124.5, "Система оценки наличия расстройств по анамнезу: архитектура ML-системы",
         ha="center", va="top", fontsize=15, fontweight="bold")
-LEGEND = [(REST, "-", "REST API (HTTPS, JSON): синхронный запрос → ответ"),
-          (KAFKA, "-", "Kafka: асинхронная очередь сообщений (JSON)"),
-          (BATCH, "-", "пакетная обработка: ETL, обогащение, обучение"),
-          (E["src"], "--", "на стороне МИС (не входит в проект)")]
+LEGEND = [
+    (119.0, "Обучение и подготовка модели (офлайн):",
+     [(TRAIN, "-", "загрузка данных, ETL, лексикон, Feature Store, обучение, выкладка модели")]),
+    (115.3, "Прод (онлайн):",
+     [(REST, "-", "REST API (HTTPS, JSON): запрос → ответ"),
+      (KAFKA, "-", "Kafka: асинхронная очередь (JSON)"),
+      (PROD, "-", "внутренние потоки: Redis, журнал, метрики"),
+      (E["live"], "--", "на стороне МИС (не входит в проект)")]),
+]
 fig.canvas.draw()
 _inv = ax.transData.inverted()
-items = []
-for color, ls, text in LEGEND:
-    t = ax.text(0, 117.2, text, va="center", fontsize=9)
+
+
+def _width(t):
     bb = _inv.transform(t.get_window_extent(fig.canvas.get_renderer()))
-    items.append((color, ls, t, bb[1][0] - bb[0][0]))
-total = sum(6 + wdt for *_, wdt in items) + 5 * (len(items) - 1)
-lx = 117 - total / 2
-for color, ls, t, wdt in items:
-    ax.plot([lx, lx + 5], [117.2, 117.2], color=color, lw=2.6 if ls == "-" else 1.8, ls=ls)
-    t.set_x(lx + 6)
-    lx += 6 + wdt + 5
+    return bb[1][0] - bb[0][0]
+
+
+rows = []
+for y, head, entries in LEGEND:
+    h = ax.text(0, y, head, va="center", fontsize=9.2, fontweight="bold")
+    items = [(c, ls, ax.text(0, y, txt, va="center", fontsize=9)) for c, ls, txt in entries]
+    rows.append((y, h, _width(h), [(c, ls, t, _width(t)) for c, ls, t in items]))
+row_w = [hw + 3 + sum(6 + w for *_, w in it) + 4 * (len(it) - 1) for _, _, hw, it in rows]
+lx0 = 117 - max(row_w) / 2
+for y, h, hw, items in rows:
+    h.set_x(lx0)
+    lx = lx0 + hw + 3
+    for color, ls, t, wdt in items:
+        ax.plot([lx, lx + 5], [y, y], color=color, lw=2.6 if ls == "-" else 1.8, ls=ls)
+        t.set_x(lx + 6)
+        lx += 6 + wdt + 4
 
 # columns: x of the group, x and width of its boxes
 G1, G2, G4, G5, G7 = 1, 50, 103, 156, 199
@@ -117,22 +135,23 @@ B5, W5 = G5 + 2, 32
 B7, W7 = G7 + 2, 29
 
 # ------------------------------------------------------------------ 1. sources
-group(G1, 6, 38, 106, "1. Источники данных", "src")
-kaggle = box(B1, 92, W1, 15, "Kaggle: исторические данные",
+group(G1, 62, 38, 50, "1а. Данные для обучения", "src")
+kaggle = box(B1, 93, W1, 14, "Kaggle: исторические данные",
              "Mental Health Text Classification\n49 612 + 992 размеченных текстов\nформат: CSV", "src")
-nimh = box(B1, 78, W1, 11, "NIMH (nimh.nih.gov)",
+nimh = box(B1, 79.5, W1, 10.5, "NIMH (nimh.nih.gov)",
            "11 страниц: депрессия, тревога, суицид\nформат: HTML", "src")
-medline = box(B1, 63, W1, 12, "MedlinePlus (NLM)",
+medline = box(B1, 65, W1, 11.5, "MedlinePlus (NLM)",
               "4 темы через веб-сервис\nwsearch.nlm.nih.gov\nформат: XML (внутри — HTML)", "src")
-portal = box(B1, 38, W1, 20, "Портал пациента,\nчат-бот",
-             "анкеты при записи, сообщения\nформат: JSON\n{patient_id, text, source}", "src",
+group(G1, 6, 38, 52, "1б. Источники в проде", "live")
+portal = box(B1, 37, W1, 16, "Портал пациента,\nчат-бот",
+             "анкеты при записи, сообщения\nформат: JSON\n{patient_id, text, source}", "live",
              icon=chat_icon)
-mis = box(B1, 9, W1, 25, "МИС клиники",
-          "рабочее место врача, ЭМК\nисходный текст: TXT / RTF /\nHL7 FHIR (зависит от МИС)", "src",
+mis = box(B1, 9, W1, 24, "МИС клиники",
+          "рабочее место врача, ЭМК\nисходный текст: TXT / RTF /\nHL7 FHIR (зависит от МИС)", "live",
           icon=monitor_icon)
 adp = (B1 + 1.5, 10.3, W1 - 3, 7.6)
 ax.add_patch(FancyBboxPatch(adp[:2], adp[2], adp[3], boxstyle="round,pad=0.2,rounding_size=0.8",
-                            fc="white", ec=E["src"], lw=1.1, ls="--", zorder=3))
+                            fc="white", ec=E["live"], lw=1.1, ls="--", zorder=3))
 FITS.append((ax.text(adp[0] + adp[2] / 2, adp[1] + adp[3] - 1.0, "адаптер интеграции МИС\n→ JSON {patient_id, text, source}",
                      ha="center", va="top", fontsize=7.9, color="#333", zorder=4, linespacing=1.3), adp))
 
@@ -168,9 +187,9 @@ pred = box(B4, 8.5, W4, 19, "ml.predictions\nml.model_registry · monitoring.*",
            "вероятность, решение, тип состояния;\nтекста нет, ID — псевдоним (HMAC);\n"
            "очередь специалиста; true_label", "store")
 for a, b in [(raw, cln), (cln, enr), (enr, fea)]:
-    arrow(a, b, color=E["store"], src="b", dst="t")
-arrow(fea, fso, "backfill", color=E["store"], src="b", dst="t", loff=(6, 0))
-arrow(fso, fsr, "материализация", color=E["store"], src="b", dst="t", loff=(9, 0))
+    arrow(a, b, color=TRAIN, src="b", dst="t")
+arrow(fea, fso, "backfill", color=TRAIN, src="b", dst="t", loff=(6, 0))
+arrow(fso, fsr, "материализация", color=TRAIN, src="b", dst="t", loff=(9, 0))
 
 # ------------------------------------------------------------------ 5. training
 group(G5, 62, 36, 50, "5. Обучение и оценка", "ml")
@@ -178,8 +197,8 @@ train = box(B5, 92, W5, 15, "Обучение",
             "LogReg (baseline), Linear SVM,\nLightGBM, MLP;\nRandomizedSearchCV + 3-fold CV", "ml")
 evalb = box(B5, 77, W5, 11.5, "Оценка", "порог на val, bootstrap-ДИ,\nгипотезы H1–H6, дизайн A/B", "ml")
 art = box(B5, 64.5, W5, 9.5, "Артефакты модели", "joblib + model_card\n(sha256, версия лексикона)", "ml")
-arrow(train, evalb, color=E["ml"], src="b", dst="t")
-arrow(evalb, art, color=E["ml"], src="b", dst="t")
+arrow(train, evalb, color=TRAIN, src="b", dst="t")
+arrow(evalb, art, color=TRAIN, src="b", dst="t")
 
 # ------------------------------------------------------------------ 6. serving
 group(G5, 6, 36, 52, "6. Обслуживание", "serve")
@@ -199,9 +218,9 @@ drift = box(B7, 38, W7, 18, "Монитор дрейфа (PSI)",
             "признаки обучения против\nсвежих из ml.predictions\nok / warning / alert", "mon")
 fb = box(B7, 9, W7, 21, "Обратная связь",
          "подтверждённые диагнозы\n(true_label) → живые\nRecall / FPR → переобучение\nи A/B-тест", "mon")
-arrow(prom, alerts, color=E["mon"], src="b", dst="t")
-arrow(alerts, drift, color=E["mon"], src="b", dst="t")
-arrow(drift, fb, color=E["mon"], src="b", dst="t")
+arrow(prom, alerts, color=PROD, src="b", dst="t")
+arrow(alerts, drift, color=PROD, src="b", dst="t")
+arrow(drift, fb, color=PROD, src="b", dst="t")
 
 # ------------------------------------------------------------------ data flows (labels sit in the gaps)
 arrow(kaggle, etl, "CSV", color=BATCH, kb=0.62, loff=(0, 0))
@@ -209,9 +228,9 @@ arrow(nimh, lexb, "HTML", color=BATCH, kb=0.62, loff=(0, 0))
 arrow(medline, lexb, "XML", color=BATCH, kb=0.3, loff=(0, 0))
 arrow(lexb, etl, "JSON", color=BATCH, src="t", dst="b", loff=(3.4, 0))
 arrow(etl, raw, "SQL", color=BATCH, ka=0.75, kb=0.5, loff=(0, 0))
-arrow(fea, train, "train/val/test", color=E["ml"], ka=0.8, kb=0.3, loff=(0, 0))
-arrow(art, api, "загрузка, проверка", color=E["ml"], src="b", dst="t", ka=0.88, kb=0.88, loff=(-8.5, 2.4))
-arrow(fsr, api, "онлайн-\nпризнаки", color=E["store"], kb=0.66, loff=(0, 0))
+arrow(fea, train, "train/val/test", color=TRAIN, ka=0.8, kb=0.3, loff=(0, 0))
+arrow(art, api, "выкладка модели", color=TRAIN, src="b", dst="t", ka=0.88, kb=0.88, loff=(-8.5, 2.4))
+arrow(fsr, api, "онлайн-\nпризнаки", color=PROD, kb=0.66, loff=(0, 0))
 
 # REST: asynchronous intake from the portal / chat-bot and from the MIS
 arrow(portal, intake, "REST\nPOST\n/anamnesis", color=REST, ka=0.45, kb=0.75, lw=2.0, loff=(0, 0))
@@ -220,9 +239,9 @@ arrow(mis, intake, "REST\nPOST\n/anamnesis\n(поток\nзаписей)", color
 # Kafka path
 arrow(intake, topics, "Kafka", color=KAFKA, src="b", dst="t", lw=2.4, loff=(4.0, 0))
 arrow(topics, cons, color=KAFKA, src="b", dst="t", lw=2.4)
-arrow(cons, pred, "запись\nбез текста", color=KAFKA, ka=0.5, kb=0.4, lw=2.0, loff=(0, 0))
-arrow(api, pred, "журнал\n(с согласия)", color=REST, src="l", dst="r", ka=0.18, kb=0.15, loff=(0, 0))
-arrow(api, prom, "/metrics", color=E["mon"], src="r", dst="l", ka=0.85, kb=0.3, loff=(0, 0))
+arrow(cons, pred, "запись\nбез текста", color=PROD, ka=0.5, kb=0.4, lw=2.0, loff=(0, 0))
+arrow(api, pred, "журнал\n(с согласия)", color=PROD, src="l", dst="r", ka=0.18, kb=0.15, loff=(0, 0))
+arrow(api, prom, "/metrics", color=PROD, src="r", dst="l", ka=0.85, kb=0.3, loff=(0, 0))
 
 # REST, synchronous: the doctor at the appointment - routed under all groups
 y_bus = 2.4
