@@ -27,6 +27,9 @@ reports/experiments/*.log
 .idea/
 .vscode/
 
-# Generated HTML (PDF is committed)
+# Generated report and slides (handed in separately)
 docs/report.html
+docs/report.pdf
 docs/presentation.html
+docs/presentation.pdf
+docs/presentation.pptx

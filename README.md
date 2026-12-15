@@ -4,7 +4,7 @@
 Она покрывает весь цикл: сбор требований → слои данных в PostgreSQL → Feature Store (PostgreSQL + Redis) → обучение и подбор моделей → REST API → потоковая обработка в Kafka → мониторинг → Docker Compose.
 
 **Бизнес-требования:** Recall ≥ 0.85 · FPR < 0.15 · режим Real Time · инференс < 300 мс.
-**Проектные требования:** объяснение предсказаний, защита данных, повторное обучение, хранение результатов только с разрешения, интеграция с ИС здравоохранения. Полностью — в разделе 3 [отчёта](docs/report.pdf).
+**Проектные требования:** объяснение предсказаний, защита данных, повторное обучение, хранение результатов только с разрешения, интеграция с ИС здравоохранения. Полностью — в разделе 3 отчёта (сдаётся отдельно).
 
 Система не ставит диагноз: это инструмент поддержки решений специалиста.
 
@@ -76,7 +76,7 @@ LightGBM (`src/experiments/single_model.py`) и лучше LogReg в опред�
 ├── deployment/         Dockerfile, Prometheus, alert rules
 ├── models/             артефакты модели + model_card.json (версии, sha256, метрики)
 ├── reports/            JSON с результатами ETL, EDA, экспериментов, гипотез и A/B
-└── docs/               architecture.png, experiment_plan.md, report.pdf, presentation.pdf / .pptx
+└── docs/               architecture.png, experiment_plan.md, скрипты сборки отчёта и презентации
 ```
 
 ## Быстрый старт
@@ -198,8 +198,7 @@ pytest -m "not integration"             # только unit
 
 * [docs/architecture.png](docs/architecture.png): архитектурная диаграмма (1.2)
 * [docs/experiment_plan.md](docs/experiment_plan.md): гипотезы и дизайн A/B-теста (1.3)
-* [docs/report.pdf](docs/report.pdf): отчёт (требования, ограничения и допущения — раздел 3) · [docs/presentation.pdf](docs/presentation.pdf): презентация
-* [docs/presentation.pptx](docs/presentation.pptx): та же презентация в редактируемом виде для Keynote и PowerPoint; правится вручную
+* Отчёт и презентация сдаются отдельно и в репозиторий не входят. PDF собираются из `reports/*.json`: `python docs/build_report.py` и `python docs/build_presentation.py`
 * [models/model_card.json](models/model_card.json): версия модели, гиперпараметры, метрики, sha256, версии библиотек
 
 ## Важно
