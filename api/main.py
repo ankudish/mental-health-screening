@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -21,6 +22,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, H
 
 from api.schemas import (AnamnesisAccepted, AnamnesisRequest, AnamnesisResult, BatchPredictRequest, BatchPredictResponse, HealthResponse, ModelInfo,
                          PredictRequest, PredictResponse, ReloadResponse)
+from api.worker_sync import WorkerSync
 from src.config import get_settings
 from src.models.predictor import Predictor
 from src.monitoring.prediction_store import pseudonymize  # noqa: F401  (re-exported for tests)
@@ -40,9 +42,16 @@ class AppState:
     feature_client = None
     writer = None
     kafka = None        # AnamnesisProducer, created on first POST /anamnesis
+    sync: WorkerSync | None = None   # tells the other workers about /model/reload
 
 
 state = AppState()
+_reload_lock = threading.Lock()   # one /model/reload at a time
+
+
+def _load_model() -> None:
+    """Load and verify first, swap after: if the new model is broken, the old one keeps serving."""
+    state.predictor = Predictor.load(get_settings().model_dir)
 
 
 def _init_optional_backends() -> None:
@@ -63,10 +72,16 @@ def _init_optional_backends() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if os.getenv("WORKER_SYNC_DIR"):
+        state.sync = WorkerSync(os.environ["WORKER_SYNC_DIR"], _load_model)
     if state.predictor is None:
-        state.predictor = Predictor.load(get_settings().model_dir)
+        _load_model()
+    if state.sync:
+        state.sync.start()
     _init_optional_backends()
     yield
+    if state.sync:
+        state.sync.stop()
 
 
 app = FastAPI(title="Mental Health Screening API", version="1.0.0", lifespan=lifespan,
@@ -158,14 +173,21 @@ def predict_batch(req: BatchPredictRequest, background: BackgroundTasks):
 
 @app.post("/model/reload", response_model=ReloadResponse, dependencies=[Depends(require_api_key)])
 def reload_model():
-    """Hot swap after retraining: loads and verifies the artifacts in MODEL_DIR without a restart."""
-    previous = state.predictor.version if state.predictor else None
-    try:
-        new = Predictor.load(get_settings().model_dir)
-    except Exception as exc:  # keep serving the old model if the new one is broken
-        raise HTTPException(500, f"reload failed, previous model kept: {exc}") from exc
-    state.predictor = new
-    return ReloadResponse(previous_version=previous, model_version=new.version, threshold=new.threshold)
+    """Hot swap after retraining: loads and verifies the artifacts in MODEL_DIR without a restart, then waits
+    until every other worker has switched too."""
+    with _reload_lock:
+        previous = state.predictor.version if state.predictor else None
+        try:
+            _load_model()
+        except Exception as exc:  # keep serving the old model if the new one is broken
+            raise HTTPException(500, f"reload failed, previous model kept: {exc}") from exc
+        new = state.predictor
+        updated, total = state.sync.announce() if state.sync else (1, 1)
+    if updated < total:
+        raise HTTPException(500, f"model {new.version} is loaded in {updated} of {total} workers: "
+                                 "restart the API so that all of them serve the same model")
+    return ReloadResponse(previous_version=previous, model_version=new.version, threshold=new.threshold,
+                          workers_updated=updated)
 
 
 def _get_kafka():

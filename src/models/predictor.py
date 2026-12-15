@@ -105,6 +105,7 @@ class Predictor:
                 raise ModelIntegrityError(
                     f"model was trained with lexicon {card['lexicon']['version']}, but "
                     f"data/external holds {current['version']}: re-run ETL and retrain before serving")
+        load_lexicon.cache_clear()  # after a hot reload the file may be newer than the cached copy
         bundle = joblib.load(model_dir / ARTIFACT)
         for key in ("pipeline", "threshold", "version", "numeric_features"):
             if key not in bundle:

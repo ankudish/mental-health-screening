@@ -97,6 +97,7 @@ class ReloadResponse(BaseModel):
     previous_version: str | None
     model_version: str
     threshold: float
+    workers_updated: int = 1
 
 
 class ModelInfo(BaseModel):

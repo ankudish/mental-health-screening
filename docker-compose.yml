@@ -131,16 +131,21 @@ services:
   # ---- long-running services ----
   api:
     <<: *app
-    # the two workers share their Prometheus counters through files; the folder is emptied on every start
+    # the two workers share Prometheus counters and the reload signal through files; emptied on every start
     command:
       - sh
       - -c
       - |
-        rm -rf "$$PROMETHEUS_MULTIPROC_DIR" && mkdir -p "$$PROMETHEUS_MULTIPROC_DIR" &&
+        rm -rf "$$PROMETHEUS_MULTIPROC_DIR" "$$WORKER_SYNC_DIR" &&
+        mkdir -p "$$PROMETHEUS_MULTIPROC_DIR" "$$WORKER_SYNC_DIR" &&
         exec uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 2
     environment:
       <<: *app-env
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus_multiproc
+      WORKER_SYNC_DIR: /tmp/worker_sync
+    volumes: &model-files              # a retrained model is visible without rebuilding the image
+      - ./models:/app/models:ro
+      - ./data/external:/app/data/external:ro
     ports: ["8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -153,6 +158,7 @@ services:
   consumer:
     <<: *app
     command: ["python", "-m", "streaming.consumer"]
+    volumes: *model-files    # the model is read at start: after retraining, docker compose restart consumer
     deploy:
       replicas: 2          # two members of the same consumer group share the partitions
     depends_on:

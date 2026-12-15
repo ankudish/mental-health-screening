@@ -102,7 +102,7 @@ curl -s -X POST localhost:8000/predict -H 'Content-Type: application/json' -H "X
 * Если в `.env` задан `API_KEY`, все эндпоинты, кроме `/health` и `/metrics`, требуют заголовок `X-API-Key`.
 * В ответе есть `explanation`: топ-5 признаков с вкладом в решение.
 * Текст не сохраняется. Результат пишется в `ml.predictions` только при `consent_to_store: true`, а `patient_id` заменяется псевдонимом (HMAC-SHA256 с `PSEUDONYM_SALT`).
-* После переобучения (`python -m src.models.train --stage final` регистрирует версию в `ml.model_registry`) новая модель подхватывается без перезапуска: `POST /model/reload`.
+* После переобучения (`python -m src.models.train --stage final` регистрирует версию в `ml.model_registry`) новая модель подхватывается без перезапуска API: `POST /model/reload`. Запрос обновляет все процессы API и отвечает, только когда переключились все; если новая модель повреждена, работает прежняя. Папка `models/` подключена к контейнерам, образ пересобирать не нужно. Консьюмеры читают модель при старте: `docker compose restart consumer`.
 
 **Два канала приёма анамнеза:**
 
@@ -182,6 +182,7 @@ docker compose --profile jobs run etl       # пересчитать lex_* в с
 python -m src.models.train --stage all      # переобучить; версия лексикона попадёт в model_card.json
 python -m src.experiments.hypotheses        # сравнить с текущей моделью (H3, метрики на test/external)
 # если новая модель не хуже: python -m src.models.registry, затем POST /model/reload
+# и docker compose restart consumer
 ```
 
 Если лексикон заменён, а модель не переобучена, API откажется её загружать (`ModelIntegrityError`): признаки `lex_*`
