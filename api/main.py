@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 import secrets
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest, multiprocess
 
 from api.schemas import (AnamnesisAccepted, AnamnesisRequest, AnamnesisResult, BatchPredictRequest, BatchPredictResponse, HealthResponse, ModelInfo,
                          PredictRequest, PredictResponse, ReloadResponse)
@@ -238,4 +238,10 @@ def features(entity_id: int):
 
 @app.get("/metrics")
 def metrics():
+    """Every uvicorn worker has its own counters. With PROMETHEUS_MULTIPROC_DIR set they are kept in shared
+    files and summed here; otherwise Prometheus would see a different worker's numbers on each scrape."""
+    if os.getenv("PROMETHEUS_MULTIPROC_DIR"):
+        registry = CollectorRegistry()
+        multiprocess.MultiProcessCollector(registry)
+        return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

@@ -6,7 +6,7 @@ x-app: &app
     dockerfile: deployment/Dockerfile
   image: mental-health-ml:latest
   env_file: .env
-  environment:
+  environment: &app-env
     POSTGRES_HOST: postgres
     POSTGRES_PORT: "5432"
     REDIS_URL: redis://redis:6379/0
@@ -131,7 +131,16 @@ services:
   # ---- long-running services ----
   api:
     <<: *app
-    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    # the two workers share their Prometheus counters through files; the folder is emptied on every start
+    command:
+      - sh
+      - -c
+      - |
+        rm -rf "$$PROMETHEUS_MULTIPROC_DIR" && mkdir -p "$$PROMETHEUS_MULTIPROC_DIR" &&
+        exec uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 2
+    environment:
+      <<: *app-env
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus_multiproc
     ports: ["8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}
