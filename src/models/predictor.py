@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import re
+import threading
 
 import joblib
 import numpy as np
@@ -73,6 +74,9 @@ class Predictor:
         if hasattr(clf, "booster_"):
             clf.set_params(n_jobs=1)  # one text per call: thread start-up costs more than it saves
         # TreeSHAP of the 4-class model only needs the Normal-class trees (1/4 of them): built once here
+        # LightGBM 4.5 corrupts memory when pred_contrib runs in several threads at once (FastAPI serves sync
+        # endpoints from a thread pool), so explanations are computed one at a time within a process
+        self._shap_lock = threading.Lock()
         self.explainer = class_booster(clf, self.normal_idx) if getattr(clf, "n_classes_", 2) > 2 else None
         # Kafka priority routing: P(Suicidal) threshold selected on val (src.models.routing)
         self.priority_threshold = float(self.card.get("routing", {}).get("priority_threshold",
@@ -150,9 +154,11 @@ class Predictor:
         clf = self.pipeline.steps[-1][1]
         if self.explainer is not None:
             dense = xt.toarray() if hasattr(xt, "toarray") else np.asarray(xt)
-            contrib = -self.explainer.predict(dense, pred_contrib=True, num_threads=1)[0, :-1]
+            with self._shap_lock:
+                contrib = -self.explainer.predict(dense, pred_contrib=True, num_threads=1)[0, :-1]
         elif hasattr(clf, "booster_"):
-            contrib = disorder_contributions(clf, xt, self.normal_idx)[0]
+            with self._shap_lock:
+                contrib = disorder_contributions(clf, xt, self.normal_idx)[0]
         elif hasattr(clf, "coef_"):
             contrib = np.asarray(xt.multiply(clf.coef_[0]).todense()).ravel() if hasattr(xt, "multiply") \
                 else (xt * clf.coef_[0]).ravel()

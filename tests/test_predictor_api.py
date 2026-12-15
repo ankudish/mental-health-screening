@@ -1,5 +1,6 @@
 import json
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -116,6 +117,17 @@ def test_explanation_present(predictor):
     assert {"feature", "contribution", "direction"} <= set(p.explanation[0])
     assert any(e["direction"] == "disorder" for e in p.explanation)
     assert predictor.predict("hello friends", explain=False).explanation == []
+
+
+def test_parallel_predictions_match_sequential(predictor):
+    """The API serves requests from a thread pool; unlocked SHAP calls used to crash the worker process."""
+    texts = ["I feel sad and I cannot sleep at all " * k for k in (1, 3, 8, 20)] * 10
+    expected = [predictor.predict(t) for t in texts]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        got = list(pool.map(predictor.predict, texts))
+    for e, g in zip(expected, got):
+        assert g.disorder_probability == e.disorder_probability
+        assert g.explanation == e.explanation
 
 
 def test_predict_response_has_explanation_and_not_stored_without_consent(client):
