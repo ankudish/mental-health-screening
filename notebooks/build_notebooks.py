@@ -126,7 +126,14 @@ notebooks = {
 ("md", "# 04. Финальная модель, глубокая оценка, гипотезы и A/B-тест\nКритерии выбора (на val): (1) выполнение требований Recall ≥ 0.85 и FPR < 0.15; "
        "(2) минимальный FPR при Recall = 0.85; (3) ROC-AUC; (4) задержка < 300 мс и интерпретируемость."),
 ("code", SETUP),
-("code", "fin = load('experiments/final.json')\nprint('Выбрана модель:', fin['selected'])\npd.DataFrame(fin['selection_table']).round(4)"),
+("code", "fin = load('experiments/final.json')\nprint('Семейство (бинарное сравнение):', fin.get('best_binary'), '| финальная модель:', fin['selected'])\npd.DataFrame(fin['selection_table']).round(4)"),
+("md", "## Одна модель вместо двух\nСравнение алгоритмов на 4 классах (macro-F1) и проверка, что 4-классовая LightGBM с P(расстройство) = 1 − P(Normal) "
+       "не уступает бинарной LightGBM по требованиям."),
+("code", "cc = load('experiments/condition_compare.json')['results']\n"
+         "display(pd.DataFrame({m: {'val': r['val_macro_f1'], 'test': r['test']['macro_f1'], 'external': r['external']['macro_f1']} for m, r in cc.items()}).T.round(3))\n"
+         "sm = load('experiments/single_model.json')\n"
+         "pd.DataFrame({k: {'val FPR@R.85': sm[k]['val']['fpr_at_recall_085'], 'test recall': sm[k]['test']['recall'], 'test fpr': sm[k]['test']['fpr'],"
+         " 'external roc_auc': sm[k]['external']['roc_auc']} for k in ('binary', 'single')}).T.round(4)"),
 ("md", "## Метрики финальной модели (порог выбран на val)"),
 ("code", "print(fin['operating_point'])\ncols = ['roc_auc','pr_auc','recall','fpr','precision','f1','tp','fp','tn','fn','meets_requirements']\n"
          "pd.DataFrame({s: {c: fin[s][c] for c in cols} for s in ('val','test','external')}).T"),
@@ -137,9 +144,12 @@ notebooks = {
 ("md", "## Анализ ошибок"),
 ("code", "ea = fin['test']['error_analysis']\ndisplay(pd.DataFrame(ea['by_class']).T)\ndisplay(pd.DataFrame(ea['by_length']).T)"),
 ("code", "for e in ea['fn_examples'][:3] + ea['fp_examples'][:3]: print(e)"),
-("md", "## Интерпретируемость (коэффициенты LogReg)"),
-("code", "show('logreg_top_terms.png', 640)"),
-("md", "## Вторая голова: тип состояния (4 класса)"),
+("md", "## Интерпретируемость: глобальная важность признаков финальной модели (TreeSHAP)"),
+("code", "show('final_shap_global.png', 640)"),
+("md", "## Известное ограничение: идиомы со словом «die»"),
+("code", "kf = load('experiments/keyword_flag.json')\n"
+         "pd.DataFrame({k: {'harmless→urgent': f\"{kf[k]['probes']['harmless_urgent']}/{kf[k]['probes']['harmless_total']}\", **kf[k]['routing']['external']} for k in ('full', 'without_flag')}).T"),
+("md", "## Тип состояния (та же 4-классовая модель)"),
 ("code", "cm = fin['condition_model']\npd.DataFrame({s: {k: cm[s][k]['f1-score'] for k in cm['labels'] + ['macro avg']} for s in ('test','external')}).round(3)"),
 ("code", "show('condition_confusion_test.png', 460)"),
 ("md", "## Подготовка к развёртыванию: загрузка с проверкой и задержка"),

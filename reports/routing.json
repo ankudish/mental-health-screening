@@ -7,10 +7,10 @@
   "eval": {
     "external": {
       "model": {
-        "recall_suicidal": 0.7298,
-        "precision_suicidal": 0.6487,
-        "priority_share": 0.2812,
-        "normal_in_priority": 0.0573
+        "recall_suicidal": 0.8508,
+        "precision_suicidal": 0.8406,
+        "priority_share": 0.253,
+        "normal_in_priority": 0.1116
       },
       "keywords": {
         "recall_suicidal": 0.5565,
@@ -21,10 +21,10 @@
     },
     "test": {
       "model": {
-        "recall_suicidal": 0.8246,
-        "precision_suicidal": 0.6318,
-        "priority_share": 0.2951,
-        "normal_in_priority": 0.0275
+        "recall_suicidal": 0.8477,
+        "precision_suicidal": 0.6613,
+        "priority_share": 0.2899,
+        "normal_in_priority": 0.0475
       },
       "keywords": {
         "recall_suicidal": 0.4915,
@@ -35,10 +35,10 @@
     },
     "val": {
       "model": {
-        "recall_suicidal": 0.8337,
-        "precision_suicidal": 0.6397,
-        "priority_share": 0.2948,
-        "normal_in_priority": 0.0224
+        "recall_suicidal": 0.8557,
+        "precision_suicidal": 0.6596,
+        "priority_share": 0.2934,
+        "normal_in_priority": 0.0465
       },
       "keywords": {
         "recall_suicidal": 0.4683,

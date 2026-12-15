@@ -28,11 +28,18 @@ base, cmp_, tun, fin = (load("experiments/baseline.json"), load("experiments/com
 hyp, ab = load("hypotheses.json"), load("ab_test.json")
 stream = load("streaming_run.json") if (R / "streaming_run.json").exists() else None
 cov = load("coverage_summary.json") if (R / "coverage_summary.json").exists() else None
+ccmp, single = load("experiments/condition_compare.json"), load("experiments/single_model.json")
+kwf = load("experiments/keyword_flag.json")
+shapg = load("experiments/shap_global.json")
+# Kafka routing of the 1.x two-model design (binary LightGBM + LogReg condition), reports/routing.json at commit 21dd229
+ROUTING_V1 = {"test": {"recall_suicidal": 0.8246, "precision_suicidal": 0.6318, "normal_in_priority": 0.0275},
+              "external": {"recall_suicidal": 0.7298, "precision_suicidal": 0.6487, "normal_in_priority": 0.0573}}
 abl = load("experiments/ablation_upper_ratio.json") if (R / "experiments" / "ablation_upper_ratio.json").exists() else None
 card = json.loads((ROOT / "models" / "model_card.json").read_text())
 rt = card["routing"]  # Kafka priority routing (src.models.routing)
 
-NAMES = {"logreg": "Logistic Regression", "linear_svm": "Linear SVM", "lightgbm": "LightGBM", "mlp": "MLP (SVD + NN)"}
+NAMES = {"logreg": "Logistic Regression", "linear_svm": "Linear SVM", "lightgbm": "LightGBM", "mlp": "MLP (SVD + NN)",
+         "lightgbm_multiclass": "LightGBM (4 класса)"}
 
 
 def f(x, d=3):
@@ -69,6 +76,7 @@ def ok(b):
 
 
 sel = fin["selected"]
+best = fin.get("best_binary", sel)  # winner of the binary comparison (algorithm family)
 T, X, V = fin["test"], fin["external"], fin["val"]
 cl = etl["cleaning"]
 cb = eda["class_balance"]["unbalanced"]
@@ -135,7 +143,7 @@ upper_html = ""
 if abl:
     dd = abl["diff_ablated_minus_full"]
     upper_html = (f" Признак <code>upper_ratio</code> оставлен, хотя его связь с целевой слабая (ρ = {eda['correlations']['target_spearman']['upper_ratio']:.2f}): "
-                  f"эксперимент с его удалением (<code>src/experiments/ablation.py</code>, тот же LightGBM) снижает ROC-AUC на test на "
+                  f"эксперимент с его удалением (<code>src/experiments/ablation.py</code>, та же 4-классовая модель) снижает ROC-AUC на test на "
                   f"{abs(dd['test']['roc_auc']['diff']):.3f}, а на external — на {abs(dd['external']['roc_auc']['diff']):.3f} (95 % ДИ не включает 0); "
                   f"после перекалибровки порога на external без него FPR = {f(abl['ablated']['external_recalibrated']['fpr'])} — требования не выполняются.")
 stream_html = ""
@@ -144,11 +152,11 @@ if stream:
                    f"(priority: {stream['produced']['by_topic'].get('anamnesis.incoming.priority', 0)}, standard: "
                    f"{stream['produced']['by_topic'].get('anamnesis.incoming.standard', 0)}, ошибок доставки: {stream['produced']['failed']}). "
                    f"Два экземпляра consumer в одной группе записали <b>{stream['db']['rows']}</b> предсказаний "
-                   f"(распределение по консьюмерам: {stream['db']['by_consumer']}). Дубликатов нет, lag после обработки = {stream.get('lag', 0)}. "
+                   f"(по экземплярам: {' и '.join(str(v) for v in stream['db']['by_consumer'].values())}; каждый получил 3 из 6 партиций). Дубликатов нет, lag после обработки = {stream.get('lag', 0)}. "
                    f"Recall и FPR на этих сообщениях, посчитанные SQL-запросом из <code>ml.predictions</code>: "
                    f"{f(stream['db']['recall'])} и {f(stream['db']['fpr'])}: высокий FPR — тот же сдвиг домена external, который онлайн-мониторинг "
                    f"по <code>true_label</code> обнаруживает без участия аналитика.</p>")
-cov_html = f"Покрытие кода тестами: <b>{cov['total']}%</b> ({cov['tests']} тестов, все проходят)." if cov else ""
+cov_html = (f"Покрытие тестами: <b>{cov['total']}%</b> ({cov['passed']} тестов проходят; не покрыты в основном скрипты экспериментов).") if cov else ""
 
 CSS = """
 @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
@@ -208,8 +216,9 @@ def build_html() -> str:
 <h2>2. Описание проекта</h2>
 {table(["Параметр", "Описание"], [
     ["Задача машинного обучения", "Классификация текстовых данных для выявления признаков возможных расстройств ментального здоровья. "
-     "Основная постановка — <b>бинарная классификация</b>: признаки расстройства есть (исходные метки Anxiety, Depression, Suicidal) "
-     "или нет (Normal). Модель возвращает вероятность наличия признаков."],
+     "Одна модель относит текст к одному из 4 классов: Normal, Anxiety, Depression, Suicidal. Главное решение — <b>бинарное</b>: "
+     "признаки расстройства есть или нет; его вероятность равна 1 − P(Normal) и сравнивается с порогом. По нему проверяются "
+     "бизнес-требования. Вероятности классов дают предполагаемый тип состояния и P(Suicidal) для приоритета в очереди."],
     ["Датасет", "Mental Health Text Classification Dataset"],
     ["Тип задачи", "Supervised Learning — обучение с учителем, классификация текстовых данных (NLP)"],
     ["Основной результат", "ML-модель, анализирующая текст анамнеза и оценивающая вероятность наличия признаков психического расстройства"],
@@ -394,7 +403,7 @@ external — {sum(r['n'] for r in etl['split_balance'] if r['split']=='external'
     ["H6", "Сдвиг домена — это сдвиг порога, а не ранжирования: после перекалибровки порога на 50 % external требования выполняются на других 50 %", "разбиение external 50/50 по md5(id), bootstrap-ДИ", "Recall ≥ 0.85 и FPR &lt; 0.15 (точечно)"],
 ])}
 <h3>6.3 Планирование A/B-теста</h3>
-<p><b>Контроль A</b> — baseline v0 (TF-IDF + LogReg по умолчанию), <b>тест B</b> — финальная модель v1. Единица рандомизации — пациент:
+<p><b>Контроль A</b> — baseline v0 (TF-IDF + LogReg по умолчанию), <b>тест B</b> — финальная модель v2 (одна 4-классовая LightGBM). Единица рандомизации — пациент:
 <code>sha256(salt:entity_id) mod 100 &lt; 50</code>, назначение «липкое». <b>Источник данных</b> — поток Kafka <code>anamnesis.incoming.*</code>;
 истина — диагноз, подтверждённый специалистом, записывается в <code>ml.predictions.true_label</code>. До запуска проводится офлайн-replay на test и external.
 <b>Основная метрика</b> — Recall (односторонний z-тест для двух пропорций, α = 0.05). <b>Guardrail-метрики</b>: FPR (non-inferiority, граница 2 п.п.),
@@ -413,50 +422,76 @@ p95 латентности &lt; 300 мс, доля 5xx &lt; 1 %. Длитель�
 {table(["Модель", "ROC-AUC", "PR-AUC", "FPR@Recall .85", "Recall", "FPR", "Обучение, с"], cmp_rows)}
 <p><b>После подбора гиперпараметров</b> (RandomizedSearchCV, 3-fold CV на train; оценка на val):</p>
 {table(["Модель", "CV ROC-AUC", "CV FPR@R.85", "val ROC-AUC", "val FPR@R.85", "val Recall", "val FPR", "Кандидатов"], tun_rows)}
-{table(["Модель", "Лучшие гиперпараметры"], params_rows)}
 {img("models_roc_pr_test.png", "92%", "Рис. 6. ROC- и PR-кривые настроенных моделей на test; зелёная зона — бизнес-требования")}
 
 <h3>7.3 Финальная модель и глубокая оценка (3.3)</h3>
-<p><b>Выбрана {NAMES[sel]}.</b> На val у неё наименьший FPR при Recall = 0.85 ({f(tun[sel]['val']['fpr_at_recall_0.85'], 4)} против
-{f(tun['logreg']['val']['fpr_at_recall_0.85'], 4)} у LogReg) и наибольший ROC-AUC; оба требования выполняются. По CV она тоже первая
-(ROC-AUC {f(tun[sel]['cv_best']['roc_auc'], 4)}), а на external у неё лучшее ранжирование (ROC-AUC {f(X['roc_auc'], 3)} против
-0.92–0.94 у остальных моделей). Латентность ~{f(lat['p50_ms'], 0)} мс, интерпретируемость
-обеспечивают признаки в ответе API и веса линейной модели-«двойника». Порог {f(fin['operating_point']['threshold'], 4)} ({fin['operating_point']['rule']}): на val Recall {f(fin['operating_point']['val_recall'])}
+<p><b>Семейство алгоритмов.</b> В бинарном сравнении лучшим стал {NAMES[best]}: на val у него наименьший FPR при Recall = 0.85
+({f(tun[best]['val']['fpr_at_recall_0.85'], 4)} против {f(tun['logreg']['val']['fpr_at_recall_0.85'], 4)} у LogReg) и наибольший ROC-AUC; по CV он тоже первый
+(ROC-AUC {f(tun[best]['cv_best']['roc_auc'], 4)}), а на external ранжирует лучше остальных.</p>
+<p><b>Одна модель вместо двух.</b> Системе нужны ещё тип состояния и P(Suicidal) для очереди, поэтому те же 4 алгоритма сравнивались
+в 4-классовой постановке (выбор по macro-F1 на val):</p>
+{table(["Модель (4 класса)", "val macro-F1", "test macro-F1", "external macro-F1"],
+       [[NAMES[m], f(r["val_macro_f1"]), f(r["test"]["macro_f1"]), f(r["external"]["macro_f1"])] for m, r in ccmp["results"].items()])}
+<p>LightGBM лучше LogReg на test на {ccmp['results']['lightgbm']['vs_logreg']['test']['diff']:+.3f}
+(95 % ДИ [{ccmp['results']['lightgbm']['vs_logreg']['test']['ci95'][0]:+.3f}; {ccmp['results']['lightgbm']['vs_logreg']['test']['ci95'][1]:+.3f}]),
+на external — на {ccmp['results']['lightgbm']['vs_logreg']['external']['diff']:+.3f}
+([{ccmp['results']['lightgbm']['vs_logreg']['external']['ci95'][0]:+.3f}; {ccmp['results']['lightgbm']['vs_logreg']['external']['ci95'][1]:+.3f}]).
+Затем проверено, может ли эта модель заменить бинарную: её вероятность расстройства 1 − P(Normal) прошла ту же процедуру (порог на val,
+одна оценка на test и external, перекалибровка на external, <code>src/experiments/single_model.py</code>):</p>
+{table(["", "val FPR@R.85", "test Recall", "test FPR", "external ROC-AUC", "external после перекалибровки"],
+       [[lab, f(single[k]['val']['fpr_at_recall_085'], 4), f(single[k]['test']['recall']), f(single[k]['test']['fpr']),
+         f(single[k]['external']['roc_auc'], 3),
+         f"{f(single[k]['external_recalibrated']['recall'])} / {f(single[k]['external_recalibrated']['fpr'])}"]
+        for k, lab in (("binary", "бинарная LightGBM"), ("single", "4-классовая LightGBM"))])}
+<p>4-классовая модель не уступает бинарной (на test ΔROC-AUC {single['single_vs_binary']['test']['roc_auc']['diff']:+.4f},
+95 % ДИ [{single['single_vs_binary']['test']['roc_auc']['ci95'][0]:+.4f}; {single['single_vs_binary']['test']['roc_auc']['ci95'][1]:+.4f}]; на external
+разница незначима) и одновременно определяет тип состояния. <b>Поэтому в продакшене работает одна модель — {NAMES[sel]}</b>: один артефакт и один
+вызов на текст, а решения «есть ли расстройство» и «какое» не могут противоречить друг другу. Гиперпараметры: {', '.join(f'{k} = {v}' for k, v in card['best_params'].items())}.
+Порог {f(fin['operating_point']['threshold'], 4)} ({fin['operating_point']['rule']}): на val Recall {f(fin['operating_point']['val_recall'])}
 при FPR {f(fin['operating_point']['val_fpr'])}.</p>
 {table(["Выборка", "ROC-AUC", "PR-AUC", "Recall", "FPR", "Precision", "F1", "Требования"], final_rows)}
 {table(["Выборка", "Recall [95 % ДИ]", "FPR [95 % ДИ]"], ci_rows)}
 <div class="note"><b>Сдвиг домена на external.</b> На test (то же распределение, что и train) требования выполнены с запасом.
 На независимом external Recall остаётся высоким ({f(X['recall'])}), но FPR при перенесённом пороге — {f(X['fpr'])} (H5 отвергнута).
 Причина — сдвиг распределения: медианная длина Normal-текстов в external — {ext_len['external']} слов против {ext_len['train']} в train,
-а модель (как и все кандидаты: FPR 0.26–0.33 у остальных) выучила «длинный текст ⇒ расстройство». Кроме того, часть Normal-меток в external
-шумная: среди FP встречаются тексты вида «I don't want to live like this». Ранжирование при этом сохраняется (ROC-AUC {f(X['roc_auc'], 3)}),
-поэтому решение — <b>перекалибровать порог на размеченной выборке целевого домена</b>. Порог, подобранный на половине external
-(min FPR при Recall ≥ 0.90; правило с бюджетом FPR ≤ 0.10 на такой маленькой выборке дало на второй половине FPR {f(RC['val_rule_on_eval']['fpr'])}),
-на второй половине даёт Recall {f(RC['eval']['recall'])} и FPR {f(RC['eval']['fpr'])} — требования выполнены (H6). Верхняя граница ДИ FPR
-({f(RC['eval']['ci95']['fpr']['ci95'][1])}) показывает, что для продакшена калибровочная выборка нужна больше (≥ 500 Normal).
+а модель (как и все кандидаты) выучила «длинный текст ⇒ расстройство»; часть Normal-меток в external к тому же шумная.
+Ранжирование сохраняется (ROC-AUC {f(X['roc_auc'], 3)}), поэтому решение — <b>перекалибровать порог на размеченной выборке целевого домена</b>:
+порог, подобранный на половине external (min FPR при Recall ≥ 0.90), на второй половине даёт Recall {f(RC['eval']['recall'])} и FPR {f(RC['eval']['fpr'])} (H6).
+Верхняя граница ДИ FPR ({f(RC['eval']['ci95']['fpr']['ci95'][1])}) показывает, что для продакшена калибровочная выборка нужна больше (≥ 500 Normal).
 PSI-монитор дрейфа на этих данных сам поднимает тревогу по <code>log_n_words</code> (PSI = {f(psi_len, 2)}).</div>
-<div class="two">{img("final_confusion_test.png", "74%", "Рис. 7. Матрица ошибок на test (истинный класс × решение)")}{img("final_confusion_external.png", "74%", "Рис. 8. Матрица ошибок на external")}</div>
+<div class="two">{img("final_confusion_test.png", "62%", "Рис. 7. Матрица ошибок на test (истинный класс × решение)")}{img("final_confusion_external.png", "62%", "Рис. 8. Матрица ошибок на external")}</div>
 <p><b>Анализ ошибок.</b> Доля текстов, распознанных как расстройство: Suicidal — {pct(byclass['Suicidal']['detected_as_disorder'])},
 Depression — {pct(byclass['Depression']['detected_as_disorder'])}, Anxiety — {pct(byclass['Anxiety']['detected_as_disorder'])};
 ложные тревоги на Normal — {pct(byclass['Normal']['detected_as_disorder'])}. Пропуски сосредоточены в очень коротких текстах
 (FN-rate {pct(bylen['[0, 10)']['fn_rate'])} для &lt; 10 слов против {pct(bylen['[30, 100)']['fn_rate'])} для 30–100 слов, медиана длины FN — {T['error_analysis']['fn_median_words']:.0f} слов).
 Ложные тревоги приходятся на длинные Normal-тексты (FP-rate {pct(bylen['[100, 300)']['fp_rate'])} для 100–300 слов): чаще всего это рассуждения
 о чужих проблемах или подробные бытовые жалобы. Это следствие смещения датасета, где Normal — в основном короткие твиты.</p>
-<div class="two">{img("logreg_top_terms.png", "100%", "Рис. 9. Интерпретируемость: самые влиятельные признаки LogReg")}{img("final_calibration.png", "78%", "Рис. 10. Калибровка вероятностей на test")}</div>
-<p><b>Тип состояния (4 класса, LogReg):</b> macro-F1 на test {f(cond['test']['macro avg']['f1-score'])}, на external {f(cond['external']['macro avg']['f1-score'])}.
+
+<p><b>Тип состояния (та же модель).</b> Сервис отвечает Normal, если 1 − P(Normal) ниже порога, иначе — самый вероятный класс расстройства.
+При таком правиле macro-F1 на test {f(cond['test']['macro avg']['f1-score'])}, на external {f(cond['external']['macro avg']['f1-score'])}.
 F1 по классам на test: Normal {f(cond['test']['Normal']['f1-score'], 2)}, Anxiety {f(cond['test']['Anxiety']['f1-score'], 2)}, Depression {f(cond['test']['Depression']['f1-score'], 2)},
 Suicidal {f(cond['test']['Suicidal']['f1-score'], 2)}. Основная путаница — Depression ↔ Suicidal: их лексика близка, и при скрининге это некритично.</p>
-<p><b>Подготовка к развёртыванию.</b> Артефакты: <code>models/disorder_classifier.joblib</code>, <code>condition_classifier.joblib</code> и <code>model_card.json</code>
+<p><b>Приоритетная очередь: одна модель против прежних двух.</b> Порог P(Suicidal) заново подобран на val тем же правилом (не более
+{pct(rt['max_priority_share'])} потока в priority).</p>
+{table(["Выборка (две модели → одна)", "Найдено Suicidal", "Доля Suicidal в очереди", "Доля Normal в очереди"],
+       [[s] + [f"{pct(ROUTING_V1[s][k])} → <b>{pct(rt['eval'][s]['model'][k])}</b>"
+               for k in ("recall_suicidal", "precision_suicidal", "normal_in_priority")] for s in ("test", "external")])}
+<p>Очередь стала полнее и точнее; цена — больше Normal-текстов в ней. Это бытовые идиомы со словом «die» («my phone battery is about to die»):
+из {kwf['full']['probes']['harmless_total']} проверочных фраз срочными помечены {kwf['full']['probes']['harmless_urgent']}. Без признака
+<code>has_suicidal_kw</code> результат тот же ({kwf['without_flag']['probes']['harmless_urgent']} из {kwf['without_flag']['probes']['harmless_total']},
+<code>src/experiments/keyword_flag.py</code>): связь модель берёт из лексики датасета. Исправлять это нужно данными — разметкой идиом из потока.</p>
+<p><b>Подготовка к развёртыванию.</b> Артефакты: <code>models/classifier.joblib</code> (одна модель, версия {card['model_version']}) и <code>model_card.json</code>
 (гиперпараметры, порог, метрики, sha256, версии Python {card['runtime']['python']}, scikit-learn {card['runtime']['scikit-learn']}, LightGBM {card['runtime']['lightgbm']}).
 <code>Predictor.load</code> сверяет sha256, проверяет состав бандла и выполняет self-check. Окружение зафиксировано в <code>requirements.txt</code> и Docker-образе.
 <b>Латентность</b> полного пути «очистка → признаки → модель → объяснение (TreeSHAP)» на одном тексте: p50 {f(lat['p50_ms'], 1)} мс, p95 {f(lat['p95_ms'], 1)} мс, p99 {f(lat['p99_ms'], 1)} мс (300 текстов test). Требование &lt; 300 мс выполнено с большим запасом.</p>
-<p><b>Объяснение предсказания (FR-08).</b> Для LightGBM вклады признаков считаются методом TreeSHAP (<code>pred_contrib</code>), для линейной модели — как вес × значение признака. В ответ API попадают 5 признаков с наибольшим по модулю вкладом: название (терм TF-IDF или психолингвистический признак), величина вклада и направление («к расстройству» или «к норме»). Это позволяет специалисту увидеть, какие слова и характеристики текста повлияли на оценку.</p>
+<p><b>Объяснение предсказания (FR-08).</b> Вклады признаков считаются методом TreeSHAP (<code>pred_contrib</code>). У 4-классовой модели берутся вклады в класс Normal с обратным знаком: всё, что снижает P(Normal), повышает вероятность расстройства 1 − P(Normal). В ответ API попадают 5 признаков с наибольшим по модулю вкладом (терм TF-IDF или психолингвистический признак, величина и направление вклада): специалист видит, что повлияло на оценку. В среднем по test сильнее всего на решение влияют {", ".join(f"<code>{t['feature']}</code>" for t in shapg['top'][:5])}
+(средний |SHAP|, <code>src/experiments/shap_global.py</code>); вероятности хорошо откалиброваны (<code>docs/figures/final_calibration.png</code>), поэтому их можно показывать врачу.</p>
 <p><b>Повторное обучение (FR-10).</b> Новые размеченные данные проходят тот же ETL, затем <code>python -m src.models.train --stage final</code> обучает модель, записывает артефакты с sha256 и регистрирует версию в <code>ml.model_registry</code>. Сервис подхватывает новую модель без перезапуска через <code>POST /model/reload</code>; если новая модель не прошла проверку целостности, продолжает работать прежняя.</p>
 
 <h3>7.4 Проверка гипотез</h3>
 {table(["ID", "Гипотеза", "Результат", "Подтверждена"], hyp_rows)}
 <h3>7.5 Офлайн-симуляция A/B (replay на test)</h3>
-<p>Группа A (baseline v0): Recall {f(abs_['A']['recall'])}, FPR {f(abs_['A']['fpr'])} (n = {abs_['A']['n']}); группа B ({NAMES[sel]} v1): Recall {f(abs_['B']['recall'])},
+<p>Группа A (baseline v0): Recall {f(abs_['A']['recall'])}, FPR {f(abs_['A']['fpr'])} (n = {abs_['A']['n']}); группа B ({NAMES[sel]}, v2): Recall {f(abs_['B']['recall'])},
 FPR {f(abs_['B']['fpr'])} (n = {abs_['B']['n']}). Z-тест прироста Recall: p = {abs_['recall_test']['p_value']:.3g}
 ({'значимо' if abs_['recall_test']['significant'] else 'незначимо'}); non-inferiority по FPR: p = {abs_['fpr_noninferiority']['p_value']:.3g}
 ({'выполнена' if abs_['fpr_noninferiority']['non_inferior'] else 'не доказана'}). Объёма test для детекции небольших приростов не хватает,
@@ -468,13 +503,13 @@ Pydantic-валидация (3–20 000 символов, наличие бук�
 (порог подобран на val так, чтобы в priority попадало не более {pct(rt['max_priority_share'])} потока). На test это находит {pct(rt['eval']['test']['model']['recall_suicidal'])}
 суицидальных текстов против {pct(rt['eval']['test']['keywords']['recall_suicidal'])} у прежнего правила по ключевым фразам (external: {pct(rt['eval']['external']['model']['recall_suicidal'])} против
 {pct(rt['eval']['external']['keywords']['recall_suicidal'])}); без модели работает запасное правило по ключевым фразам. Ключ сообщения = <code>entity_id</code>; producer идемпотентный (acks=all) с повторами
-и back-off, есть asyncio-обёртка. Consumer group из двух экземпляров: <code>enable.auto.commit=false</code>, батч пишется в PostgreSQL одной транзакцией,
+и back-off. Consumer group из двух экземпляров: <code>enable.auto.commit=false</code>, батч пишется в PostgreSQL одной транзакцией,
 offset коммитится только после успешного commit в БД; при ошибке — откат (seek) и повтор, некорректные сообщения уходят в DLQ.</p>
 {stream_html}
-{table(["Признак (PSI train → поток external)", "PSI", "Статус"], drift_rows) if drift_rows else ""}
 <p><b>Мониторинг:</b> Prometheus собирает гистограмму латентности, RPS и 5xx, распределение вероятностей и долю положительных предсказаний.
 Alert rules: p95 &gt; 300 мс, сдвиг доли положительных за пределы 0.30–0.85, ошибки &gt; 1 %. PSI-монитор дрейфа сравнивает train с признаками
-последних предсказаний и пишет результат в <code>monitoring.drift_reports</code>. {cov_html}</p>
+последних предсказаний и пишет результат в <code>monitoring.drift_reports</code>; на потоке external сильнее всего сдвинулись
+{", ".join(f"<code>{r[0]}</code> (PSI {r[1]}, {r[2]})" for r in drift_rows[:3])}. {cov_html}</p>
 
 <h2>8. Выводы</h2>
 <p><b>Достижения.</b> Построена сквозная ML-система для скрининга ментального здоровья. Финальная модель ({NAMES[sel]}) на отложенном test

@@ -27,3 +27,51 @@ def test_all_pipelines_fit_on_tiny_data():
         model.fit(df, y)
         assert len(model.predict(df)) == len(df)
     assert set(pl.SEARCH_SPACES) == set(pl.MODEL_FACTORIES)
+
+
+def _tiny_multiclass():
+    rng = np.random.default_rng(0)
+    texts = ["i feel sad and alone", "great day with friends", "i panic all the time", "i want to end it all"] * 30
+    df = pd.DataFrame({"text_clean": texts, **{f: rng.random(len(texts)) for f in MODEL_NUMERIC_FEATURES}})
+    y = np.array(["Depression", "Normal", "Anxiety", "Suicidal"] * 30)
+    model = pl.lightgbm_multiclass(n_estimators=10)
+    model.set_params(clf__min_child_samples=2, features__tfidf__min_df=1, features__tfidf__max_df=1.0)
+    return model.fit(df, y), df, y
+
+
+def test_final_model_disorder_score_is_one_minus_p_normal():
+    from src.models.train import predicted_labels, scores_of
+    model, df, y = _tiny_multiclass()
+    proba = model.predict_proba(df)
+    normal = list(model.classes_).index("Normal")
+    s = scores_of(model, df.assign(label=y))
+    assert np.allclose(s, 1 - proba[:, normal])
+    labels = predicted_labels(model, df, threshold=0.5)
+    assert set(labels[s < 0.5]) <= {"Normal"} and "Normal" not in set(labels[s >= 0.5])
+
+
+def test_disorder_contributions_mirror_the_normal_class():
+    from src.models.predictor import disorder_contributions
+    model, df, _ = _tiny_multiclass()
+    ct, clf = model.named_steps["features"], model.named_steps["clf"]
+    xt = ct.transform(df.iloc[:2])
+    normal = list(clf.classes_).index("Normal")
+    contrib = disorder_contributions(clf, xt, normal)
+    assert contrib.shape == (2, xt.shape[1])
+    raw = clf.predict(xt, pred_contrib=True)
+    raw = raw[normal] if isinstance(raw, list) else raw
+    raw = raw.toarray() if hasattr(raw, "toarray") else np.asarray(raw)
+    width = xt.shape[1] + 1
+    normal_raw = raw if raw.shape[1] == width else raw[:, normal * width:(normal + 1) * width]
+    assert np.allclose(contrib, -normal_raw[:, :-1])
+
+
+def test_class_booster_gives_the_same_shap_as_the_full_model():
+    from src.models.predictor import class_booster, disorder_contributions
+    model, df, _ = _tiny_multiclass()
+    ct, clf = model.named_steps["features"], model.named_steps["clf"]
+    xt = ct.transform(df.iloc[:5])
+    normal = list(clf.classes_).index("Normal")
+    dense = xt.toarray() if hasattr(xt, "toarray") else np.asarray(xt)
+    fast = -class_booster(clf, normal).predict(dense, pred_contrib=True)[:, :-1]
+    assert np.allclose(fast, disorder_contributions(clf, xt, normal))

@@ -1,7 +1,7 @@
 {
   "design": {
     "control": "baseline v0 (TF-IDF+LogReg, default)",
-    "treatment": "final v1 (lightgbm)",
+    "treatment": "final v2 (lightgbm_multiclass)",
     "split": "50/50 by sha256(entity_id) - sticky per patient",
     "primary_metric": "recall on clinician-confirmed cases",
     "guardrails": [
@@ -52,9 +52,9 @@
       "positives": 2337,
       "tp": 2265,
       "recall": 0.9691912708600771,
-      "fp": 111,
+      "fp": 104,
       "negatives": 1262,
-      "fpr": 0.08795562599049128
+      "fpr": 0.08240887480190175
     },
     "recall_test": {
       "z": 3.8304285137132537,
@@ -62,8 +62,8 @@
       "significant": true
     },
     "fpr_noninferiority": {
-      "z": -1.9526235611908045,
-      "p_value": 0.025432108601005157,
+      "z": -2.490206728823412,
+      "p_value": 0.006383440569830505,
       "non_inferior": true
     }
   },
@@ -80,15 +80,15 @@
     "B": {
       "n": 471,
       "positives": 351,
-      "tp": 345,
-      "recall": 0.9829059829059829,
+      "tp": 346,
+      "recall": 0.9857549857549858,
       "fp": 38,
       "negatives": 120,
       "fpr": 0.31666666666666665
     },
     "recall_test": {
-      "z": 2.0582208154328234,
-      "p_value": 0.019784470669638184,
+      "z": 2.3320281014195814,
+      "p_value": 0.009849606436145467,
       "significant": true
     },
     "fpr_noninferiority": {

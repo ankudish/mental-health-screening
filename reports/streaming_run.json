@@ -3,21 +3,21 @@
     "sent": 500,
     "failed": 0,
     "by_topic": {
-      "anamnesis.incoming.standard": 354,
-      "anamnesis.incoming.priority": 146
+      "anamnesis.incoming.priority": 145,
+      "anamnesis.incoming.standard": 355
     }
   },
-  "end_to_end_seconds": 29.6,
+  "end_to_end_seconds": 19.6,
   "db": {
     "rows": 500,
     "by_consumer": {
-      "3b062e6b6ed9-1": 225,
-      "9536d75a0699-1": 275
+      "3b062e6b6ed9-1": 145,
+      "9536d75a0699-1": 355
     },
     "duplicates": 0,
-    "recall": 0.9809782608695652,
+    "recall": 0.9836956521739131,
     "fpr": 0.3560606060606061,
-    "p95_model_latency_ms": 147.0875015258789
+    "p95_model_latency_ms": 51.88250102996826
   },
   "lag": 0
 }

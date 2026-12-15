@@ -4,7 +4,12 @@ Stages (python -m src.models.train --stage <name>):
   baseline   - 3.1  TF-IDF + Logistic Regression with default params
   compare    - 3.2a LogReg / LinearSVM / LightGBM / MLP with default params
   tune       - 3.2b RandomizedSearchCV (stratified 3-fold CV) for all four algorithms
-  final      - 3.3  model selection, deep evaluation, export of artifacts
+  final      - 3.3  final model (one 4-class LightGBM, P(disorder) = 1 - P(Normal)), deep evaluation, export
+
+The binary stages choose the algorithm family and are the reference for the disorder decision; the final model
+is the 4-class LightGBM: it matches the binary LightGBM on the disorder decision and also gives the condition
+(src.experiments.condition_compare, src.experiments.single_model).
+  latency    - re-measure the latency of the exported model (updates model_card.json and final.json)
   all        - everything above
 """
 from __future__ import annotations
@@ -21,12 +26,8 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.base import clone
-from sklearn.calibration import CalibratedClassifierCV
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, f1_score, make_scorer
 from sklearn.model_selection import RandomizedSearchCV, StratifiedKFold
-from sklearn.pipeline import Pipeline
 
 from src.config import FIGURES_DIR, RANDOM_STATE, REPORTS_DIR, get_settings
 from src.db import get_engine
@@ -39,9 +40,10 @@ from src.utils import plotting
 
 log = logging.getLogger("train")
 EXP_DIR = REPORTS_DIR / "experiments"
-MODEL_VERSION = "1.0.0"
+MODEL_VERSION = "2.0.0"
 DISPLAY = {"baseline": "Baseline LogReg (TF-IDF)", "logreg": "LogReg", "linear_svm": "Linear SVM",
-           "lightgbm": "LightGBM", "mlp": "MLP (SVD+NN)"}
+           "lightgbm": "LightGBM", "mlp": "MLP (SVD+NN)", "lightgbm_multiclass": "LightGBM 4-class (final)"}
+FINAL_NAME = "lightgbm_multiclass"
 
 
 # ------------------------------------------------------------------ data
@@ -56,8 +58,13 @@ def X(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def scores_of(model, df: pd.DataFrame) -> np.ndarray:
+    """Disorder score: P(class 1) of a binary model, 1 - P(Normal) of a 4-class model."""
     if hasattr(model, "predict_proba"):
-        return model.predict_proba(X(df))[:, 1]
+        proba = model.predict_proba(X(df))
+        classes = [str(c) for c in getattr(model, "classes_", [])]
+        if "Normal" in classes:
+            return 1.0 - proba[:, classes.index("Normal")]
+        return proba[:, 1]
     d = model.decision_function(X(df))
     return 1 / (1 + np.exp(-d))  # monotone squashing, only for ranking metrics
 
@@ -186,26 +193,38 @@ def _sha256(path) -> str:
     return h.hexdigest()
 
 
-def train_condition_model(splits) -> tuple[Pipeline, dict]:
-    """Second head: which condition (4 classes). Used to explain *what* was detected."""
-    labels = ["Normal", "Anxiety", "Depression", "Suicidal"]
-    best, best_f1 = None, -1
-    grid = []
-    for C in (1.0, 3.0, 10.0):
-        m = Pipeline([("features", pl.text_plus_numeric()),
-                      ("clf", LogisticRegression(C=C, max_iter=3000, class_weight="balanced"))])
-        m.fit(X(splits["train"]), splits["train"]["label"])
-        f1 = f1_score(splits["val"]["label"], m.predict(X(splits["val"])), average="macro")
-        grid.append({"C": C, "val_macro_f1": float(f1)})
-        if f1 > best_f1:
-            best, best_f1 = m, f1
-    rep = {"grid": grid, "labels": labels}
+def final_params() -> tuple[dict, list]:
+    """Hyper-parameters of the 4-class LightGBM: best val macro-F1 in condition_compare (falls back to defaults)."""
+    path = EXP_DIR / "condition_compare.json"
+    if path.exists():
+        lgb = json.loads(path.read_text())["results"]["lightgbm"]
+        return lgb["best_params"], lgb.get("grid", [])
+    return dict(pl.FINAL_PARAMS), []
+
+
+def predicted_labels(model, df: pd.DataFrame, threshold: float) -> np.ndarray:
+    """What the service outputs: Normal below the disorder threshold, otherwise the most probable disorder."""
+    proba = model.predict_proba(X(df))
+    classes = [str(c) for c in model.classes_]
+    normal = classes.index("Normal")
+    dis = proba.copy()
+    dis[:, normal] = -1
+    labels = np.array(classes)[dis.argmax(axis=1)]
+    return np.where(1.0 - proba[:, normal] >= threshold, labels, "Normal")
+
+
+def condition_report(model, splits, threshold: float, grid: list) -> dict:
+    """Quality of the condition output (4 classes) as the service returns it, plus plain argmax for reference."""
+    labels = pl.CLASSES
+    rep = {"grid": grid, "labels": labels, "decision": "Normal if 1-P(Normal) < threshold, else argmax over disorders"}
     for s in ("test", "external"):
-        pred = best.predict(X(splits[s]))
+        pred = predicted_labels(model, splits[s], threshold)
         rep[s] = classification_report(splits[s]["label"], pred, labels=labels, output_dict=True, zero_division=0)
+        rep[f"{s}_argmax_macro_f1"] = float(f1_score(splits[s]["label"], model.predict(X(splits[s])),
+                                                     labels=labels, average="macro"))
         ev.multiclass_confusion(splits[s]["label"], pred, labels, FIGURES_DIR / f"condition_confusion_{s}.png",
-                                f"Condition model - {s}")
-    return best, rep
+                                f"Final model, 4 classes - {s}")
+    return rep
 
 
 def recalibrate_on_target(df: pd.DataFrame, scores: np.ndarray) -> dict:
@@ -237,14 +256,12 @@ def recalibrate_on_target(df: pd.DataFrame, scores: np.ndarray) -> dict:
 def stage_final(splits) -> dict:
     plotting.setup()
     tuning = _load("tuning")
-    best_name, table = select_best(tuning)
-    log.info("selection table:\n%s", table.to_string())
-    tuned = joblib.load(EXP_DIR / f"tuned_{best_name}.joblib")
-    model = tuned
-    if not hasattr(tuned, "predict_proba"):  # LinearSVC -> calibrated probabilities
-        model = Pipeline(tuned.steps[:-1] + [("clf", CalibratedClassifierCV(
-            clone(tuned.steps[-1][1]), method="sigmoid", cv=3))])
-        model.fit(X(splits["train"]), splits["train"]["is_disorder"])
+    best_name, table = select_best(tuning)  # binary comparison: algorithm family + reference for the decision
+    log.info("selection table (binary task):\n%s", table.to_string())
+    params, grid = final_params()
+    t0 = time.time()
+    model = pl.lightgbm_multiclass(**params).fit(X(splits["train"]), splits["train"]["label"])
+    log.info("final 4-class LightGBM %s fitted in %.0fs", params, time.time() - t0)
 
     res = evaluate_on(model, splits, names=("val", "test", "external"))
     thr = res["operating_point"]["threshold"]
@@ -253,7 +270,7 @@ def stage_final(splits) -> dict:
         res[s]["ci95"] = ev.confidence_intervals(splits[s]["is_disorder"].values, scores[s], thr)
         res[s]["error_analysis"] = ev.error_analysis(splits[s], scores[s], thr)
         ev.plot_confusion(splits[s]["label"], (scores[s] >= thr).astype(int),
-                          FIGURES_DIR / f"final_confusion_{s}.png", f"{DISPLAY[best_name]} - {s}")
+                          FIGURES_DIR / f"final_confusion_{s}.png", f"{DISPLAY[FINAL_NAME]} - {s}")
     ev.plot_calibration(splits["test"]["is_disorder"], scores["test"], FIGURES_DIR / "final_calibration.png")
     res["external_recalibrated"] = recalibrate_on_target(splits["external"], scores["external"])
 
@@ -272,12 +289,13 @@ def stage_final(splits) -> dict:
         curves[DISPLAY[name]] = (splits["test"]["is_disorder"], s)
     test_scores["score_final"] = scores["test"]
     ext_scores["score_final"] = scores["external"]
-    points[DISPLAY[best_name]] = (res["test"]["fpr"], res["test"]["recall"])
+    curves[DISPLAY[FINAL_NAME]] = (splits["test"]["is_disorder"], scores["test"])
+    points[DISPLAY[FINAL_NAME]] = (res["test"]["fpr"], res["test"]["recall"])
     ev.plot_curves(curves, points, FIGURES_DIR / "models_roc_pr_test.png", "Tuned models on the test split")
     test_scores.to_csv(EXP_DIR / "test_scores.csv", index=False)
     ext_scores.to_csv(EXP_DIR / "external_scores.csv", index=False)
     pd.DataFrame({"y": splits["val"]["is_disorder"], **{f"score_{n}": scores_of(
-        joblib.load(EXP_DIR / f"tuned_{n}.joblib"), splits["val"]) for n in tuning}}).to_csv(
+        joblib.load(EXP_DIR / f"tuned_{n}.joblib"), splits["val"]) for n in tuning}, "score_final": scores["val"]}).to_csv(
         EXP_DIR / "val_scores.csv", index=False)
 
     # interpretability (linear models expose coefficients)
@@ -288,39 +306,38 @@ def stage_final(splits) -> dict:
     except Exception as exc:  # pragma: no cover
         log.warning("top terms failed: %s", exc)
 
-    cond_model, cond_report = train_condition_model(splits)
-    res["condition_model"] = cond_report
+    res["condition_model"] = condition_report(model, splits, thr, grid)
 
     # ---------- export ----------
     settings = get_settings()
     settings.model_dir.mkdir(parents=True, exist_ok=True)
-    bundle = {"pipeline": model, "threshold": thr, "algorithm": best_name, "version": MODEL_VERSION,
-              "numeric_features": MODEL_NUMERIC_FEATURES, "text_column": "text_clean"}
-    disorder_path = settings.model_dir / "disorder_classifier.joblib"
-    cond_path = settings.model_dir / "condition_classifier.joblib"
-    joblib.dump(bundle, disorder_path, compress=3)
-    joblib.dump({"pipeline": cond_model, "version": MODEL_VERSION, "labels": cond_report["labels"]},
-                cond_path, compress=3)
+    from src.models.predictor import ARTIFACT, Predictor
+    bundle = {"pipeline": model, "threshold": thr, "algorithm": FINAL_NAME, "version": MODEL_VERSION,
+              "numeric_features": MODEL_NUMERIC_FEATURES, "text_column": "text_clean", "labels": pl.CLASSES,
+              "disorder_score": "1 - P(Normal)"}
+    for old in ("disorder_classifier.joblib", "condition_classifier.joblib"):  # artifacts of the 1.x two-model design
+        (settings.model_dir / old).unlink(missing_ok=True)
+    model_path = settings.model_dir / ARTIFACT
+    joblib.dump(bundle, model_path, compress=3)
 
-    from src.models.predictor import Predictor  # noqa: E402 (needs the files written above)
     card = {
         "model_version": MODEL_VERSION, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "task": "binary: mental-disorder signal (Anxiety/Depression/Suicidal) vs Normal; "
-                "+ 4-class condition head",
-        "algorithm": best_name, "best_params": tuning[best_name]["best_params"], "threshold": thr,
+        "task": "one 4-class model (Normal/Anxiety/Depression/Suicidal); disorder decision: "
+                "1 - P(Normal) >= threshold; condition: most probable disorder class; P(Suicidal): Kafka priority",
+        "algorithm": FINAL_NAME, "best_params": params, "threshold": thr,
         "threshold_rule": res["operating_point"]["rule"],
         "metrics": {s: {k: res[s][k] for k in ("roc_auc", "pr_auc", "recall", "fpr", "precision", "f1",
                                                  "meets_requirements")} for s in ("val", "test", "external")},
         "external_recalibrated": {"threshold": res["external_recalibrated"]["operating_point"]["threshold"],
                                   **{k: res["external_recalibrated"]["eval"][k] for k in ("recall", "fpr", "meets_requirements")}},
         "note": "On a new target domain re-select the threshold on labelled target data (see external_recalibrated).",
-        "artifacts": {"disorder_classifier.joblib": _sha256(disorder_path),
-                      "condition_classifier.joblib": _sha256(cond_path)},
+        "artifacts": {ARTIFACT: _sha256(model_path)},
         "runtime": {"python": platform.python_version(), "scikit-learn": sklearn.__version__,
                     "lightgbm": __import__("lightgbm").__version__, "numpy": np.__version__,
                     "pandas": pd.__version__, "joblib": joblib.__version__},
         "training_data": {s: int(len(splits[s])) for s in splits},
         "lexicon": lexicon_info(),  # features lex_* depend on it: the API checks it matches at load time
+        "condition_macro_f1": {s: res["condition_model"][s]["macro avg"]["f1-score"] for s in ("test", "external")},
     }
     (settings.model_dir / "model_card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
     predictor = Predictor.load(settings.model_dir)
@@ -337,18 +354,35 @@ def stage_final(splits) -> dict:
     except Exception as exc:  # pragma: no cover - DB is optional for offline training
         log.warning("model registry unavailable: %s", exc)
     res["selection_table"] = table.to_dict(orient="records")
-    res["selected"] = best_name
+    res["selected"] = FINAL_NAME
+    res["best_binary"] = best_name
     _dump("final", res)
     log.info("FINAL %s test recall=%.4f fpr=%.4f | external recall=%.4f fpr=%.4f | p95 latency %.1f ms",
-             best_name, res["test"]["recall"], res["test"]["fpr"], res["external"]["recall"],
+             FINAL_NAME, res["test"]["recall"], res["test"]["fpr"], res["external"]["recall"],
              res["external"]["fpr"], res["latency"]["p95_ms"])
     return res
+
+
+def stage_latency(splits) -> dict:
+    """Latency of the exported model on 300 test texts (full path, explanation included); no retraining."""
+    from src.models.predictor import Predictor
+    settings = get_settings()
+    lat = measure_latency(Predictor.load(settings.model_dir), splits["test"]["text_clean"].tolist())
+    card_path = settings.model_dir / "model_card.json"
+    card = json.loads(card_path.read_text())
+    card["latency_ms"] = lat
+    card_path.write_text(json.dumps(card, indent=2), encoding="utf-8")
+    res = _load("final")
+    res["latency"] = lat
+    _dump("final", res)
+    log.info("latency p50 %.1f ms, p95 %.1f ms, p99 %.1f ms", lat["p50_ms"], lat["p95_ms"], lat["p99_ms"])
+    return lat
 
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", default="all", choices=["baseline", "compare", "tune", "final", "all"])
+    ap.add_argument("--stage", default="all", choices=["baseline", "compare", "tune", "final", "latency", "all"])
     ap.add_argument("--only", nargs="*", help="tune only these models")
     ap.add_argument("--n-iter-scale", type=float, default=1.0)
     a = ap.parse_args()
@@ -363,6 +397,8 @@ def main():
         stage_tune(splits, a.only, a.n_iter_scale)
     if a.stage in ("final", "all"):
         stage_final(splits)
+    if a.stage == "latency":
+        stage_latency(splits)
 
 
 if __name__ == "__main__":

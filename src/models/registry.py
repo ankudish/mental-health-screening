@@ -11,12 +11,13 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from src.config import get_settings
+from src.models.predictor import ARTIFACT
 
 
 def register(engine: Engine, model_dir: Path | None = None, activate: bool = True) -> str:
     model_dir = Path(model_dir or get_settings().model_dir)
     card = json.loads((model_dir / "model_card.json").read_text())
-    version = f"{card['model_version']}+{card['artifacts']['disorder_classifier.joblib'][:8]}"
+    version = f"{card['model_version']}+{card['artifacts'][ARTIFACT][:8]}"
     with engine.begin() as conn:
         if activate:
             conn.execute(text("UPDATE ml.model_registry SET is_active = FALSE WHERE is_active"))
@@ -25,7 +26,7 @@ def register(engine: Engine, model_dir: Path | None = None, activate: bool = Tru
             VALUES (:v, :a, :t, CAST(:m AS JSONB), :p, :act)
             ON CONFLICT (model_version) DO UPDATE SET is_active = EXCLUDED.is_active, metrics = EXCLUDED.metrics"""),
             {"v": version, "a": card["algorithm"], "t": card["threshold"], "m": json.dumps(card["metrics"]),
-             "p": str(model_dir / "disorder_classifier.joblib"), "act": activate})
+             "p": str(model_dir / ARTIFACT), "act": activate})
     return version
 
 

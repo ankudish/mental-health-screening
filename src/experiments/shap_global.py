@@ -1,5 +1,8 @@
 """Global interpretability of the final model: mean |TreeSHAP| per feature on a sample of the test split.
 
+For the 4-class model the contributions are those to the disorder score 1 - P(Normal) (minus the Normal-class
+contributions), exactly as the API explains a single prediction.
+
 The API returns the same per-feature contributions for every single prediction (top-5); this script averages
 their absolute values to show what drives the model overall.
 
@@ -18,22 +21,20 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from src.config import FIGURES_DIR, REPORTS_DIR, get_settings  # noqa: E402
+from src.models.predictor import ARTIFACT, disorder_contributions  # noqa: E402
 from src.models.train import X, load_splits  # noqa: E402
 
 TOP = 15
 
 
 def global_shap(n: int = 3000, seed: int = 42) -> dict:
-    bundle = joblib.load(get_settings().model_dir / "disorder_classifier.joblib")
+    bundle = joblib.load(get_settings().model_dir / ARTIFACT)
     ct, clf = bundle["pipeline"].named_steps["features"], bundle["pipeline"].named_steps["clf"]
     test = load_splits()["test"]
     sample = test.sample(min(n, len(test)), random_state=seed)
-    contrib = clf.predict(ct.transform(X(sample)), pred_contrib=True)
-    if isinstance(contrib, list):
-        contrib = contrib[0]
-    if hasattr(contrib, "toarray"):
-        contrib = contrib.toarray()
-    imp = np.abs(np.asarray(contrib)[:, :-1]).mean(axis=0)  # last column is the bias term
+    normal = [str(c) for c in clf.classes_].index("Normal") if "Normal" in map(str, clf.classes_) else None
+    contrib = disorder_contributions(clf, ct.transform(X(sample)), normal)  # bias term already dropped
+    imp = np.abs(contrib).mean(axis=0)
     names = ct.get_feature_names_out()
     top = [{"feature": names[i].split("__", 1)[1], "kind": names[i].split("__", 1)[0],
             "mean_abs_shap": round(float(imp[i]), 4)} for i in np.argsort(-imp)[:TOP]]

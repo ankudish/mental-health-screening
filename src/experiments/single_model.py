@@ -4,8 +4,9 @@ The best 4-class model from condition_compare (LightGBM, multiclass) is refitted
 score is P(disorder) = 1 - P(Normal). That score goes through exactly the same procedure as the binary
 model: FPR@Recall0.85 on val, threshold chosen on val with the same rule, one evaluation on test and
 external with bootstrap CIs, and the same 50/50 recalibration on external. The binary LightGBM scores are
-read from reports/experiments/*_scores.csv (the final model), and a paired bootstrap compares the two
-scores on the same rows.
+read from reports/experiments/*_scores.csv (column score_lightgbm: the tuned binary LightGBM, the production
+model of the 1.x two-model design), and a paired bootstrap compares the two scores on the same rows.
+This experiment is why 2.x serves one 4-class model.
 
 Run:  python -m src.experiments.single_model"""
 from __future__ import annotations
@@ -30,14 +31,14 @@ log = logging.getLogger("single_model")
 
 
 def binary_scores(splits) -> dict[str, np.ndarray]:
-    """Scores of the final binary LightGBM, aligned to the rows of each split."""
+    """Scores of the tuned binary LightGBM, aligned to the rows of each split."""
     out = {}
     val = pd.read_csv(EXP / "val_scores.csv")
     assert len(val) == len(splits["val"]) and (val["y"].values == splits["val"]["is_disorder"].values).all()
     out["val"] = val["score_lightgbm"].to_numpy()
     for s in ("test", "external"):
-        df = pd.read_csv(EXP / f"{s}_scores.csv")[["post_id", "score_final"]]
-        out[s] = splits[s][["post_id"]].merge(df, on="post_id", how="left")["score_final"].to_numpy()
+        df = pd.read_csv(EXP / f"{s}_scores.csv")[["post_id", "score_lightgbm"]]
+        out[s] = splits[s][["post_id"]].merge(df, on="post_id", how="left")["score_lightgbm"].to_numpy()
         assert not np.isnan(out[s]).any()
     return out
 

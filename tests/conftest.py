@@ -36,6 +36,7 @@ def kafka_available(settings):
 @pytest.fixture(scope="session")
 def predictor(settings):
     from src.models.predictor import Predictor
-    if not (settings.model_dir / "disorder_classifier.joblib").exists():
+    from src.models.predictor import ARTIFACT
+    if not (settings.model_dir / ARTIFACT).exists():
         pytest.skip("model artifacts are not built yet")
     return Predictor.load(settings.model_dir)

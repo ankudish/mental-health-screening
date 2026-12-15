@@ -1,7 +1,7 @@
 """Priority routing of incoming anamnesis texts (Kafka topic priority / standard) by the model.
 
 Rule: a text goes to the priority topic when the model sees a disorder signal (disorder probability >= the
-model threshold) AND the condition head gives P(Suicidal) >= `priority_threshold`.
+model threshold) AND the same 4-class model gives P(Suicidal) >= `priority_threshold`.
 
 The threshold is selected on the validation split only: the highest recall of Suicidal texts such that at most
 MAX_PRIORITY_SHARE of all traffic lands in the priority topic (a queue where everything is urgent is useless).
@@ -38,10 +38,8 @@ def keyword_priority(text: str) -> bool:
 def score_frame(predictor, texts) -> pd.DataFrame:
     """Disorder probability and P(Suicidal) of many texts at once (batch inference)."""
     frames = pd.concat([predictor.build_frame(t)[0] for t in texts], ignore_index=True)
-    out = pd.DataFrame({"p_disorder": predictor.pipeline.predict_proba(frames)[:, 1]})
-    cond = predictor.condition["pipeline"]
-    out["p_suicidal"] = cond.predict_proba(frames)[:, list(cond.classes_).index("Suicidal")]
-    return out
+    proba = predictor.class_probabilities(frames)
+    return pd.DataFrame({"p_disorder": proba["p_disorder"], "p_suicidal": proba["Suicidal"]})
 
 
 def evaluate_rule(labels: pd.Series, priority: np.ndarray) -> dict:

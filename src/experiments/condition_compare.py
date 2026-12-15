@@ -14,7 +14,6 @@ import logging
 import time
 
 import numpy as np
-from lightgbm import LGBMClassifier
 from sklearn.decomposition import TruncatedSVD
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, f1_score
@@ -43,11 +42,7 @@ def linear_svm(C):
 
 
 def lightgbm(n_estimators, learning_rate, num_leaves):
-    return Pipeline([("features", pl.text_plus_numeric(pl._tfidf(max_features=20000), scale=False)),
-                     ("clf", LGBMClassifier(objective="multiclass", class_weight="balanced",
-                                            n_estimators=n_estimators, learning_rate=learning_rate,
-                                            num_leaves=num_leaves, colsample_bytree=0.5,
-                                            random_state=RANDOM_STATE, n_jobs=-1, verbose=-1))])
+    return pl.lightgbm_multiclass(n_estimators, learning_rate, num_leaves)
 
 
 def mlp(alpha):

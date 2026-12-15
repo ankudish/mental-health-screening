@@ -3,7 +3,7 @@
 Design
 ------
 * Control  (A): baseline v0 - TF-IDF + Logistic Regression, default params, threshold from val.
-* Treatment(B): final tuned model v1.
+* Treatment(B): final model v2 (one 4-class LightGBM).
 * Unit of randomisation: patient (entity_id) -> deterministic hash bucket, 50/50, sticky.
 * Data source: the live Kafka stream `anamnesis.incoming.*` (intake questionnaires / chat anamnesis),
   ground truth = clinician's confirmed diagnosis written back to ml.predictions.true_label.
@@ -67,7 +67,7 @@ def run() -> dict:
     test = pd.read_csv(EXP / "test_scores.csv")
     prevalence = float(test.is_disorder.mean())
     res = {
-        "design": {"control": "baseline v0 (TF-IDF+LogReg, default)", "treatment": f"final v1 ({final['selected']})",
+        "design": {"control": "baseline v0 (TF-IDF+LogReg, default)", "treatment": f"final v2 ({final['selected']})",
                    "split": "50/50 by sha256(entity_id) - sticky per patient",
                    "primary_metric": "recall on clinician-confirmed cases", "guardrails":
                        ["FPR < 0.15 (non-inferiority margin 0.02)", "p95 latency < 300 ms", "5xx rate < 1%"],

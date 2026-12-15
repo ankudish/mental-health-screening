@@ -224,9 +224,9 @@ arrow(fso, fsr, "материализация", color=TRAIN, src="b", dst="t", l
 # ------------------------------------------------------------------ 5. training
 group(G5, 62, 36, 50, "5. Обучение и оценка", "ml")
 train = box(B5, 92, W5, 15, "Обучение",
-            "LogReg (baseline), Linear SVM,\nLightGBM, MLP;\nRandomizedSearchCV + 3-fold CV", "ml")
+            "LogReg (baseline), Linear SVM,\nLightGBM, MLP; 3-fold CV;\nвыбор: одна модель на 4 класса", "ml")
 evalb = box(B5, 77, W5, 11.5, "Оценка", "порог на val, bootstrap-ДИ,\nгипотезы H1–H6, дизайн A/B", "ml")
-art = box(B5, 64.5, W5, 9.5, "Артефакты модели", "joblib + model_card\n(sha256, версия лексикона)", "ml")
+art = box(B5, 64.5, W5, 9.5, "Модель (4 класса)", "classifier.joblib + model_card\n(sha256, версия лексикона)", "ml")
 arrow(train, evalb, color=TRAIN, src="b", dst="t")
 arrow(evalb, art, color=TRAIN, src="b", dst="t")
 

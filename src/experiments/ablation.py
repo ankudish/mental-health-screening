@@ -1,6 +1,7 @@
 """Feature ablation: does the final model rely on a feature that mostly encodes the *source* of a text?
 
-Both models are re-fitted from the tuned LightGBM pipeline with identical hyper-parameters; the only
+Both models are re-fitted from the production pipeline (4-class LightGBM, disorder score 1 - P(Normal)) with
+identical hyper-parameters; the only
 difference is that the ablated one does not see the dropped numeric feature(s). Each model gets its own
 operating threshold on val (same rule as the final model), then is scored on test and external.
 The paired bootstrap gives a 95% CI of the metric difference (ablated - full) on the same rows.
@@ -12,11 +13,11 @@ import argparse
 import json
 import logging
 
-import joblib
 from sklearn.base import clone
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 from src.config import REPORTS_DIR
+from src.models import pipelines as pl
 from src.experiments.hypotheses import paired_bootstrap_diff
 from src.models import evaluation as ev
 from src.models.train import X, evaluate_on, load_splits, recalibrate_on_target, scores_of
@@ -51,9 +52,10 @@ def summary(model, splits) -> tuple[dict, dict]:
 
 def run(drop: list[str]) -> dict:
     splits = load_splits()
-    tuned = joblib.load(EXP / "tuned_lightgbm.joblib")
-    y_train = splits["train"]["is_disorder"]
-    models = {"full": clone(tuned), "ablated": without_features(tuned, drop)}
+    from src.models.train import final_params
+    base = pl.lightgbm_multiclass(**final_params()[0])
+    y_train = splits["train"]["label"]
+    models = {"full": clone(base), "ablated": without_features(base, drop)}
     results, scores = {}, {}
     for name, m in models.items():
         m.fit(X(splits["train"]), y_train)
@@ -66,7 +68,7 @@ def run(drop: list[str]) -> dict:
         diffs[s] = {"roc_auc": paired_bootstrap_diff(y, scores["full"][s], scores["ablated"][s], roc_auc_score),
                     "pr_auc": paired_bootstrap_diff(y, scores["full"][s], scores["ablated"][s],
                                                     average_precision_score)}
-    out = {"dropped": drop, "model": "LightGBM (tuned params, refit on train)", **results,
+    out = {"dropped": drop, "model": "LightGBM 4-class (production params, refit on train)", **results,
            "diff_ablated_minus_full": diffs}
     path = EXP / f"ablation_{'_'.join(drop)}.json"
     path.write_text(json.dumps(out, indent=2, default=float), encoding="utf-8")

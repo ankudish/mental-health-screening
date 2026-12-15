@@ -55,6 +55,23 @@ def lightgbm() -> Pipeline:
                                             n_jobs=-1, verbose=-1))])
 
 
+CLASSES = ["Normal", "Anxiety", "Depression", "Suicidal"]
+# production model: hyper-parameters selected on val macro-F1 (src.experiments.condition_compare)
+FINAL_PARAMS = {"n_estimators": 800, "learning_rate": 0.05, "num_leaves": 31}
+
+
+def lightgbm_multiclass(n_estimators: int = 800, learning_rate: float = 0.05, num_leaves: int = 31) -> Pipeline:
+    """The production model: one 4-class LightGBM (Normal / Anxiety / Depression / Suicidal).
+
+    P(disorder) = 1 - P(Normal) is thresholded for the disorder decision; the class probabilities give the
+    suspected condition and P(Suicidal) for Kafka priority routing."""
+    return Pipeline([("features", text_plus_numeric(_tfidf(max_features=20000), scale=False)),
+                     ("clf", LGBMClassifier(objective="multiclass", class_weight="balanced",
+                                            n_estimators=n_estimators, learning_rate=learning_rate,
+                                            num_leaves=num_leaves, colsample_bytree=0.5,
+                                            random_state=RANDOM_STATE, n_jobs=-1, verbose=-1))])
+
+
 def mlp() -> Pipeline:
     return Pipeline([("features", text_only(_tfidf(max_features=50000))),
                      ("svd", TruncatedSVD(n_components=300, random_state=RANDOM_STATE)),

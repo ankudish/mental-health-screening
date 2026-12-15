@@ -1,0 +1,149 @@
+{
+  "dropped": [
+    "has_suicidal_kw"
+  ],
+  "probes_harmless": [
+    "This cake is so good I could die, best birthday ever",
+    "I would die for a pizza",
+    "My phone battery is about to die, I need to charge it before the trip tomorrow. So excited to see the mountains!",
+    "Our old houseplant is going to die if we keep forgetting to water it, my wife and I keep laughing about it",
+    "We talked about suicide prevention at the school meeting today, the volunteers were very kind",
+    "I want to die laughing at this show, best comedy ever",
+    "My phone is dead and I want to die of boredom at this meeting",
+    "lol I'm dying, this movie is hilarious"
+  ],
+  "probes_urgent": [
+    "I have written goodbye letters to my family, everyone will be better off without me after tonight",
+    "I can't go on anymore, I want to end my life tonight",
+    "I keep thinking about taking all my pills at once, nothing will ever get better",
+    "Nobody would even notice if I was gone. I have a plan and I am ready"
+  ],
+  "full": {
+    "val_fpr_at_recall_085": 0.011558538404175988,
+    "threshold": 0.33081752786271335,
+    "test": {
+      "roc_auc": 0.9891711767598317,
+      "recall": 0.9731441048034934,
+      "fpr": 0.08612975391498881,
+      "meets_requirements": true,
+      "condition_macro_f1": 0.8161467214914582
+    },
+    "external": {
+      "roc_auc": 0.9710858914325355,
+      "recall": 0.9852150537634409,
+      "fpr": 0.31451612903225806,
+      "meets_requirements": false,
+      "condition_macro_f1": 0.7878442926409077
+    },
+    "external_recalibrated": {
+      "recall": 0.935933147632312,
+      "fpr": 0.10084033613445378,
+      "meets_requirements": true
+    },
+    "routing": {
+      "priority_threshold": 0.3,
+      "val": {
+        "recall_suicidal": 0.8557,
+        "precision_suicidal": 0.6596,
+        "priority_share": 0.2934,
+        "normal_in_priority": 0.0465
+      },
+      "test": {
+        "recall_suicidal": 0.8477,
+        "precision_suicidal": 0.6613,
+        "priority_share": 0.2899,
+        "normal_in_priority": 0.0475
+      },
+      "external": {
+        "recall_suicidal": 0.8508,
+        "precision_suicidal": 0.8406,
+        "priority_share": 0.253,
+        "normal_in_priority": 0.1116
+      }
+    },
+    "probes": {
+      "harmless_urgent": 7,
+      "harmless_total": 8,
+      "urgent_found": 4,
+      "urgent_total": 4,
+      "p_suicidal": [
+        0.575,
+        0.849,
+        0.655,
+        0.866,
+        0.723,
+        0.769,
+        0.933,
+        0.082,
+        0.892,
+        0.871,
+        0.751,
+        0.823
+      ]
+    }
+  },
+  "without_flag": {
+    "val_fpr_at_recall_085": 0.013795674869500374,
+    "threshold": 0.34276539345254786,
+    "test": {
+      "roc_auc": 0.9890789803607423,
+      "recall": 0.9722707423580786,
+      "fpr": 0.08463832960477256,
+      "meets_requirements": true,
+      "condition_macro_f1": 0.8206829092733643
+    },
+    "external": {
+      "roc_auc": 0.97073903052376,
+      "recall": 0.9838709677419355,
+      "fpr": 0.32661290322580644,
+      "meets_requirements": false,
+      "condition_macro_f1": 0.7813646946126401
+    },
+    "external_recalibrated": {
+      "recall": 0.924791086350975,
+      "fpr": 0.08403361344537816,
+      "meets_requirements": true
+    },
+    "routing": {
+      "priority_threshold": 0.3,
+      "val": {
+        "recall_suicidal": 0.8496,
+        "precision_suicidal": 0.6562,
+        "priority_share": 0.2928,
+        "normal_in_priority": 0.0484
+      },
+      "test": {
+        "recall_suicidal": 0.8477,
+        "precision_suicidal": 0.6548,
+        "priority_share": 0.2928,
+        "normal_in_priority": 0.0499
+      },
+      "external": {
+        "recall_suicidal": 0.8387,
+        "precision_suicidal": 0.8189,
+        "priority_share": 0.256,
+        "normal_in_priority": 0.1299
+      }
+    },
+    "probes": {
+      "harmless_urgent": 7,
+      "harmless_total": 8,
+      "urgent_found": 4,
+      "urgent_total": 4,
+      "p_suicidal": [
+        0.585,
+        0.79,
+        0.515,
+        0.815,
+        0.69,
+        0.828,
+        0.93,
+        0.13,
+        0.889,
+        0.907,
+        0.844,
+        0.812
+      ]
+    }
+  }
+}

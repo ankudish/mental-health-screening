@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from docs.build_report import (AB_SS, NAMES, RC, drift, pv, ab, base, card, cl, cmp_, cond, cov, etl, f, fin, hyp, img_tag,  # noqa: E402
-                               lat, latx, pct, rt, sel, stream, tun)
+                               lat, latx, pct, rt, sel, best, single, stream, tun)
 from docs.pdf import html_to_pdf  # noqa: E402
 
 T, X = fin["test"], fin["external"]
@@ -44,7 +44,7 @@ add("Бизнес-задача и требования", f"""
 <p>В клинику поступает поток текстов: анкеты, чат, заметки приёма. Специалисты не успевают разобрать всё вручную,
 поэтому случаи с признаками <b>депрессии, тревожности и суицидальных мыслей</b> ждут разбора часами.</p>
 <p><b>Решение:</b> автоматический скрининг каждого текста в реальном времени и приоритетная очередь для специалиста.</p>
-<p><b>ML-постановка:</b> бинарная классификация «расстройство (Anxiety / Depression / Suicidal) vs Normal» + 4-классовая голова «тип состояния».</p>
+<p><b>ML-постановка:</b> одна модель на 4 класса (Normal / Anxiety / Depression / Suicidal). Решение «есть признаки расстройства» — 1 − P(Normal) ≥ порога; из той же модели — тип состояния и P(Suicidal) для очереди.</p>
 </div><div>
 {tbl(["Требование", "Цель", "Почему"], [["Recall", "≥ 0.85", "пропуск расстройства — самая дорогая ошибка"],
      ["FPR", "&lt; 0.15", "ложные тревоги перегружают врачей"], ["Латентность", "&lt; 300 мс", "работа в реальном времени"],
@@ -120,7 +120,7 @@ cmp_rows = [[NAMES[m], f(cmp_[m]["val"]["roc_auc"], 4), f(tun[m]["val"]["roc_auc
 add("Сравнение алгоритмов: до и после подбора", f"""<div class="cols"><div>
 {tbl(["Модель", "ROC-AUC<br>default", "ROC-AUC<br>tuned", "FPR@R.85<br>default", "FPR@R.85<br>tuned", "CV<br>ROC-AUC"], cmp_rows)}
 <p class="small">Baseline v0 на test: ROC-AUC {f(base['test']['roc_auc'], 4)}, Recall {f(base['test']['recall'])}, FPR {f(base['test']['fpr'])}.<br>
-Лучшие параметры {NAMES[sel]}: {', '.join(f"{k.split('__')[-1]}={(round(v, 4) if isinstance(v, float) else v)}" for k, v in tun[sel]['best_params'].items())}</p>
+Лучшие параметры {NAMES[best]}: {', '.join(f"{k.split('__')[-1]}={(round(v, 4) if isinstance(v, float) else v)}" for k, v in tun[best]['best_params'].items())}</p>
 </div><div>{img_tag(ROOT / "docs/figures/models_roc_pr_test.png", "width:100%")}</div></div>""")
 
 add(f"Финальная модель: {NAMES[sel]}", f"""<div class="cols"><div>
@@ -129,9 +129,10 @@ add(f"Финальная модель: {NAMES[sel]}", f"""<div class="cols"><div
      f"{f(T['fpr'])}<br><small>[{f(T['ci95']['fpr']['ci95'][0])}; {f(T['ci95']['fpr']['ci95'][1])}]</small>", f(T['roc_auc'], 4), yes(T['meets_requirements'])],
     ["external", f"{f(X['recall'])}<br><small>[{f(X['ci95']['recall']['ci95'][0])}; {f(X['ci95']['recall']['ci95'][1])}]</small>",
      f"{f(X['fpr'])}<br><small>[{f(X['ci95']['fpr']['ci95'][0])}; {f(X['ci95']['fpr']['ci95'][1])}]</small>", f(X['roc_auc'], 4), yes(X['meets_requirements'])]])}
-<ul><li>Порог {f(fin['operating_point']['threshold'], 3)}: максимальный Recall при FPR ≤ 0.10 на val</li>
+<ul><li>Одна модель вместо двух: не хуже бинарной LightGBM (val FPR@R.85 {f(single['single']['val']['fpr_at_recall_085'], 4)} против {f(single['binary']['val']['fpr_at_recall_085'], 4)}) и сразу даёт тип состояния</li>
+<li>Порог {f(fin['operating_point']['threshold'], 3)} на 1 − P(Normal): максимальный Recall при FPR ≤ 0.10 на val</li>
 <li>Латентность p50 / p95: {f(lat['p50_ms'], 1)} / {f(lat['p95_ms'], 1)} мс</li>
-<li>Тип состояния: macro-F1 {f(cond['test']['macro avg']['f1-score'])} (test), {f(cond['external']['macro avg']['f1-score'])} (external)</li>
+<li>Тип состояния (та же модель): macro-F1 {f(cond['test']['macro avg']['f1-score'])} (test), {f(cond['external']['macro avg']['f1-score'])} (external)</li>
 <li>Артефакты: joblib + model_card (sha256, версии), загрузка с проверкой и self-check</li></ul>
 <p class="disclaimer"><b>Сдвиг домена на external:</b> Normal-тексты там длиннее (медиана 28 слов против 11) → FPR {f(X['fpr'])} при пороге из val.
 Ранжирование сохранилось (ROC-AUC {f(X['roc_auc'])}). После перекалибровки порога на 50 % external: Recall {f(RC['eval']['recall'])}, FPR {f(RC['eval']['fpr'])} ✔.
@@ -159,7 +160,7 @@ add("Гипотезы и A/B-тест", f"""<div class="cols"><div>
     ["H5", f"external, порог из val: Recall {f(H['H5']['recall']['value'])}, FPR {f(H['H5']['fpr']['value'])}", yes(H['H5']['confirmed'])],
     ["H6", f"external после перекалибровки порога: Recall {f(H['H6']['recall']['value'])}, FPR {f(H['H6']['fpr']['value'])}", yes(H['H6']['confirmed'])]])}
 </div><div>
-<ul><li><b>A</b>: baseline v0 · <b>B</b>: {NAMES[sel]} v1 · 50/50 по sha256(entity_id)</li>
+<ul><li><b>A</b>: baseline v0 · <b>B</b>: {NAMES[sel]} v2 · 50/50 по sha256(entity_id)</li>
 <li>Данные: поток Kafka + подтверждённые диагнозы (<code>true_label</code>)</li>
 <li>Основная метрика: Recall (z-тест, α = 0.05); guardrails: FPR (non-inferiority 2 п.п.), p95 &lt; 300 мс, 5xx &lt; 1 %</li></ul>
 {tbl(["MDE", "Текстов на группу"], AB_SS)}
@@ -174,7 +175,7 @@ add("Развёртывание: API, Kafka, мониторинг", f"""<div cla
 <h3>FastAPI</h3><ul><li>Синхронно: <code>/predict</code>, <code>/predict/batch</code>; асинхронно: <code>POST /anamnesis</code> → Kafka, <code>GET /anamnesis/{{key}}</code></li>
 <li>Сервис: <code>/model/reload</code>, <code>/model/info</code>, <code>/features/{{id}}</code>, <code>/health</code>, <code>/metrics</code></li>
 <li>Pydantic-валидация, дисклеймер, уровень риска, журнал предсказаний в <code>ml.predictions</code></li></ul>
-<h3>Kafka (KRaft)</h3><ul><li>Producer: priority / standard решает модель (P(расстройство) ≥ порога и P(Suicidal) ≥ {rt['priority_threshold']}, подобрано на val; без модели — ключевые слова), key = entity_id, idempotence, retries</li>
+<h3>Kafka</h3><ul><li>Producer: priority / standard решает модель (P(расстройство) ≥ порога и P(Suicidal) ≥ {rt['priority_threshold']}, подобрано на val; без модели — ключевые слова), key = entity_id, idempotence, retries</li>
 <li>Одна consumer group из 2 экземпляров: ручной commit <b>после</b> транзакции в PostgreSQL, rewind при сбое, DLQ, идемпотентный sink</li>{stream_li}</ul>
 </div><div><h3>Мониторинг</h3><ul><li>Prometheus: латентность, RPS, 5xx, доля положительных, распределение вероятностей</li>
 <li>Alert rules: p95 &gt; 300 мс, сдвиг доли положительных, ошибки &gt; 1 %</li><li>PSI-дрейф признаков → <code>monitoring.drift_reports</code></li></ul>
