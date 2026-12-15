@@ -70,6 +70,7 @@ LightGBM (`src/experiments/single_model.py`) и лучше LogReg в опред�
 │   ├── monitoring/     журнал предсказаний, PSI-дрейф
 │   └── etl_pipeline.py
 ├── api/                FastAPI-сервис
+├── demo/mis/           демо-страница МИС: ввод анамнеза с оценкой в реальном времени
 ├── streaming/          Kafka producer / consumer
 ├── tests/              unit и integration тесты
 ├── deployment/         Dockerfile, Prometheus, alert rules
@@ -126,6 +127,17 @@ curl -s localhost:8000/anamnesis/<message_key из ответа> -H "X-API-Key: 
 не загружена, работает запасное правило по ключевым фразам. Ответ `POST /anamnesis` показывает `routing_method`
 и `suicidal_probability`, а сообщение в Kafka несёт поле `routing`. Порог пересчитывается при обучении
 (`--stage final`); для уже обученной модели: `python -m src.models.routing`.
+
+### Демо: рабочее место врача (МИС)
+
+```bash
+docker compose --profile demo up -d mis-demo           # http://localhost:8050
+```
+
+Страница изображает внешнюю МИС: врач вводит анамнез, вероятность расстройства обновляется во время ввода. Сервер страницы
+(`demo/mis/app.py`) вызывает `POST /predict`, поэтому ключ API в браузер не попадает; тексты и оценки не сохраняются.
+Пациенты вымышленные, примеры подобраны и проверены на модели. Только английский текст. На обычных медицинских жалобах
+модель может давать ложные тревоги (например, «renew a prescription for allergy pills»): она обучена на постах, а не на анамнезах.
 
 ### Проверка слоёв данных и стриминга
 

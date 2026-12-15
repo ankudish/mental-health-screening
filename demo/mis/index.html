@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>МИС: приём пациента (демо)</title>
+<style>
+:root {
+  --ink: #123f4d; --text: #1f3138; --muted: #5d7178; --line: #d5e1e2; --page: #eef4f4; --panel: #fff;
+  --teal: #1b8c8a; --teal-soft: #e3f2f1; --calm: #23824f; --calm-soft: #e6f4ec;
+  --warn: #a85b00; --warn-soft: #fdf0dc; --alert: #b3261e; --alert-soft: #fce9e7;
+  --tone: var(--muted); --tone-soft: #f3f7f7;
+}
+body[data-state="calm"] { --tone: var(--calm); --tone-soft: var(--calm-soft); }
+body[data-state="warn"] { --tone: var(--warn); --tone-soft: var(--warn-soft); }
+body[data-state="alert"] { --tone: var(--alert); --tone-soft: var(--alert-soft); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text);
+  font: 16px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+h1, h2, p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+header { background: var(--ink); color: #fff; padding: 12px 24px; display: flex; gap: 8px 24px; align-items: baseline; flex-wrap: wrap; }
+header strong { font-size: 18px; }
+header span { color: #c5dadd; font-size: 14px; }
+header .demo { margin-left: auto; }
+
+main { display: grid; grid-template-columns: 250px minmax(380px, 1fr) 390px; gap: 16px; padding: 16px 24px 24px; align-items: start; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; min-width: 0; }
+h2 { font-size: 16px; color: var(--ink); }
+
+/* appointments */
+.visits { padding: 16px 8px; }
+.visits h2 { padding: 0 12px 8px; }
+.visit { width: 100%; display: grid; grid-template-columns: 48px 1fr 12px; gap: 8px; align-items: center; text-align: left;
+  background: none; border: 0; border-radius: 6px; padding: 10px 12px; }
+.visit:hover { background: #f3f8f8; }
+.visit[aria-current="true"] { background: var(--teal-soft); }
+.visit time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+.visit b { display: block; font-weight: 600; }
+.visit small { color: var(--muted); }
+.dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
+.dot.calm { background: var(--calm); border-color: var(--calm); }
+.dot.warn { background: var(--warn); border-color: var(--warn); }
+.dot.alert { background: var(--alert); border-color: var(--alert); }
+
+/* card */
+.patient { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: baseline; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.patient h1 { font-size: 24px; color: var(--ink); }
+.patient p { color: var(--muted); }
+label { display: block; font-weight: 600; color: var(--ink); margin: 20px 0 4px; }
+.hint { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+textarea { display: block; width: 100%; min-height: 250px; resize: vertical; font-family: inherit; font-size: 18px; line-height: 1.55; color: var(--text);
+  padding: 14px 16px; border: 2px solid var(--tone); border-radius: 8px; background: var(--tone-soft); transition: background .25s, border-color .25s; }
+textarea:focus { outline: 3px solid color-mix(in srgb, var(--tone) 30%, transparent); outline-offset: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.btn { border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: #11686a; padding: 9px 16px; font-weight: 600; }
+.btn.main { background: #147573; border-color: #147573; color: #fff; }
+.btn:hover { filter: brightness(.95); }
+.count { margin-left: auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.note { margin-top: 14px; padding: 10px 14px; border-radius: 6px; background: var(--warn-soft); color: #6e3c00; font-size: 15px; }
+
+/* screening */
+.score { display: flex; align-items: baseline; gap: 12px; margin-top: 8px; }
+.score output { font-size: 60px; line-height: 1.05; font-weight: 700; color: var(--tone); font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.score span { color: var(--muted); font-size: 14px; line-height: 1.3; }
+.scale { position: relative; height: 14px; border-radius: 7px; background: #e4ecec; margin: 16px 0 30px; }
+.scale i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 7px; background: var(--tone); transition: width .3s; }
+.scale u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.scale u::after { content: attr(data-label); position: absolute; top: 24px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: var(--muted); }
+.verdict { padding: 12px 14px; border-radius: 6px; background: var(--tone-soft); color: var(--tone); font-weight: 600; }
+.verdict small { display: block; font-size: 14px; font-weight: 400; color: var(--text); margin-top: 2px; }
+.block { margin-top: 20px; }
+.cls { display: grid; grid-template-columns: 112px 1fr 52px; gap: 10px; align-items: center; margin-top: 8px; font-size: 15px; }
+.cls div { height: 8px; border-radius: 4px; background: #e4ecec; overflow: hidden; }
+.cls i { display: block; height: 100%; width: 0; background: #7fa3a9; transition: width .3s; }
+.cls.top b { color: var(--tone); } .cls.top i { background: var(--tone); }
+.cls b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.why { list-style: none; margin: 8px 0 0; padding: 0; font-size: 15px; }
+.why li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid #e8efef; }
+.why li:last-child { border: 0; }
+.why .up { color: var(--alert); } .why .down { color: var(--calm); }
+.why span:last-child { white-space: nowrap; }
+.foot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.empty { color: var(--muted); margin-top: 12px; }
+
+@media (max-width: 1080px) { main { grid-template-columns: 220px 1fr; } .screen { grid-column: 1 / -1; } }
+@media (max-width: 720px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } header { padding: 12px; } header .demo { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <strong>МИС: рабочее место врача</strong>
+  <span>Приём, кабинет 12</span>
+  <span class="demo">Демонстрация: пациенты вымышленные, тексты не сохраняются</span>
+</header>
+<main>
+  <nav class="panel visits" aria-label="Записи на приём"><h2>Записи на сегодня</h2><div id="visits"></div></nav>
+
+  <section class="panel">
+    <div class="patient"><h1 id="name"></h1><p id="meta"></p></div>
+    <label for="text">Жалобы и анамнез</label>
+    <p class="hint" id="hint">Введите текст на английском: модель обучена только на нём. Оценка обновляется во время ввода.</p>
+    <textarea id="text" lang="en" spellcheck="false" maxlength="20000" aria-describedby="hint"></textarea>
+    <div class="actions">
+      <button class="btn main" id="fill" type="button">Ввести пример</button>
+      <button class="btn" id="clear" type="button">Очистить</button>
+      <span class="count" id="count"></span>
+    </div>
+    <p class="note" id="note" role="status" hidden></p>
+  </section>
+
+  <aside class="panel screen">
+    <h2>Скрининг ментального здоровья</h2>
+    <p class="empty" id="empty">Оценка появится, когда в анамнезе будет хотя бы 6 слов.</p>
+    <div id="result" hidden>
+      <div class="score"><output id="prob" for="text"></output><span>вероятность признаков расстройства</span></div>
+      <div class="scale" aria-hidden="true"><i id="bar"></i><u id="thr"></u></div>
+      <p class="verdict"><span id="verdict"></span><small id="advice"></small></p>
+      <div class="block"><h2>Тип состояния</h2><div id="classes"></div></div>
+      <div class="block"><h2>Что повлияло на оценку</h2><ul class="why" id="why"></ul></div>
+      <p class="foot"><span id="tech"></span><br>Это подсказка врачу, а не диагноз. Решение принимает специалист.</p>
+    </div>
+  </aside>
+</main>
+<script>
+"use strict";
+const PATIENTS = [
+  { time: "09:00", name: "Пациент А.", meta: "34 года, карта № 1001", visit: "первичный приём",
+    sample: "Sore throat and runny nose since yesterday, no fever. Needs a note for work. Plans to go on vacation next week." },
+  { time: "09:20", name: "Пациент Б.", meta: "41 год, карта № 1002", visit: "первичный приём",
+    sample: "I have been depressed for months. I feel empty, I have no energy and no interest in anything. I sleep all day and nothing feels good." },
+  { time: "09:40", name: "Пациент В.", meta: "27 лет, карта № 1003", visit: "повторный приём",
+    sample: "I am constantly worried about my health. My heart starts racing, my hands shake and I feel like I cannot breathe. I had two panic attacks this week." },
+  { time: "10:00", name: "Пациент Г.", meta: "52 года, карта № 1004", visit: "первичный приём",
+    sample: "I do not want to live anymore. I keep thinking about ending my life and I feel that everyone would be better off without me." },
+  { time: "10:20", name: "Пациент Д.", meta: "38 лет, карта № 1005", visit: "профосмотр",
+    sample: "Routine visit before a vacation. No complaints. Good sleep and appetite, works in an office, plays football on weekends." },
+].map(p => ({ ...p, text: "", state: "" }));
+const CLASSES = { Normal: "Норма", Anxiety: "Тревожность", Depression: "Депрессия", Suicidal: "Суицидальное" };
+const FEATURES = {
+  log_n_words: "длина текста", avg_word_len: "длина слов", type_token_ratio: "разнообразие слов", upper_ratio: "доля заглавных букв",
+  first_person_sg_ratio: "слова «I / me / my»", negation_ratio: "отрицания", absolutist_ratio: "слова «always / never»",
+  neg_emotion_ratio: "негативные слова", pos_emotion_ratio: "позитивные слова", has_suicidal_kw: "суицидальные фразы",
+  lex_depression: "лексикон депрессии", lex_anxiety: "лексикон тревоги", lex_suicidal: "лексикон суицида",
+};
+const MIN_WORDS = 6;   // on the first few words the score jumps too much to be useful
+const DOT_TITLE = { calm: "ниже порога", warn: "есть признаки", alert: "высокий риск" };
+const $ = id => document.getElementById(id);
+const words = t => (t.match(/\S+/g) || []).length;
+const pct = p => p > 0.99 ? "> 99 %" : p < 0.01 ? "< 1 %" : Math.round(p * 100) + " %";
+let current = 0, typing = null, timer = null, busy = false, queued = false, version = 0;
+
+function plural(n) {
+  const a = n % 10, b = n % 100;
+  return n + (a === 1 && b !== 11 ? " слово" : a >= 2 && a <= 4 && (b < 12 || b > 14) ? " слова" : " слов");
+}
+function drawVisits() {
+  $("visits").replaceChildren(...PATIENTS.map((p, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "visit";
+    if (i === current) b.setAttribute("aria-current", "true");
+    const t = document.createElement("time"); t.textContent = p.time;
+    const who = document.createElement("span"), n = document.createElement("b"), v = document.createElement("small");
+    n.textContent = p.name; v.textContent = p.visit; who.append(n, v);
+    const d = document.createElement("span"); d.className = "dot " + p.state;
+    if (p.state) { d.title = DOT_TITLE[p.state]; d.setAttribute("role", "img"); d.setAttribute("aria-label", d.title); }
+    b.append(t, who, d); b.onclick = () => open(i);
+    return b;
+  }));
+}
+function open(i) {
+  stopTyping(); current = i;
+  $("name").textContent = PATIENTS[i].name; $("meta").textContent = PATIENTS[i].meta;
+  $("text").value = PATIENTS[i].text;
+  reset(); drawVisits(); changed(0);
+}
+function note(msg) { $("note").textContent = msg; $("note").hidden = !msg; }
+function reset() { $("result").hidden = true; $("empty").hidden = false; document.body.dataset.state = ""; note(""); }
+function setState(s) { document.body.dataset.state = s; if (PATIENTS[current].state !== s) { PATIENTS[current].state = s; drawVisits(); } }
+
+function changed(delay = 300) {
+  const text = $("text").value;
+  version++; PATIENTS[current].text = text; $("count").textContent = plural(words(text));
+  if (/[а-яё]/i.test(text)) { reset(); setState(""); note("В тексте есть русские буквы. Модель понимает только английский, поэтому оценка не считается."); return; }
+  if (words(text) < MIN_WORDS) { reset(); setState(""); return; }
+  if (!timer) timer = setTimeout(() => { timer = null; score(); }, delay);
+}
+async function score() {
+  if (busy) { queued = true; return; }
+  const text = $("text").value, mine = version, patient = current;
+  if (words(text) < MIN_WORDS || /[а-яё]/i.test(text)) return;
+  busy = true;
+  try {
+    const r = await fetch("/api/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const still = patient === current && words($("text").value) >= MIN_WORDS && !/[а-яё]/i.test($("text").value);
+    if (still && r.ok) show(await r.json(), text);
+    else if (still && mine === version) {
+      reset(); setState("");
+      note(r.status === 422 ? "Этот текст оценить нельзя: в нём нет знакомых модели слов." : "Сервис оценки не отвечает. Проверьте, что контейнер api запущен.");
+    }
+  } catch { if (mine === version) { reset(); setState(""); note("Нет связи с сервером МИС. Проверьте, что контейнер mis-demo запущен."); } }
+  finally { busy = false; if (queued) { queued = false; score(); } }
+}
+function show(r, text) {
+  const n = words(text), plain = " " + text.toLowerCase().replace(/[^a-z]+/g, " ") + " ";
+  const p = r.disorder_probability, suicidal = r.is_disorder && r.suspected_condition === "Suicidal";
+  setState(!r.is_disorder ? "calm" : r.risk_level === "high" ? "alert" : "warn");
+  $("empty").hidden = true; $("result").hidden = false;
+  $("prob").textContent = pct(p); $("bar").style.width = p * 100 + "%";
+  $("thr").style.left = r.threshold * 100 + "%"; $("thr").dataset.label = "порог " + Math.round(r.threshold * 100) + " %";
+  $("verdict").textContent = suicidal ? "Возможны суицидальные мысли" : r.is_disorder ? "Есть признаки расстройства" : "Признаков расстройства не найдено";
+  $("advice").textContent = suicidal ? "Нужна срочная консультация специалиста." : r.is_disorder ? "Рекомендуется консультация специалиста." : "Вероятность ниже порога.";
+  $("classes").replaceChildren(...Object.entries(CLASSES).map(([k, label]) => {
+    const v = r.condition_probabilities[k], row = document.createElement("div");
+    row.className = "cls" + (k === r.suspected_condition ? " top" : "");
+    const s = document.createElement("span"), track = document.createElement("div"), i = document.createElement("i"), b = document.createElement("b");
+    s.textContent = label; i.style.width = v * 100 + "%"; b.textContent = pct(v).replace(/([<>]) /, "$1"); track.append(i); row.append(s, track, b);
+    return row;
+  }));
+  $("why").replaceChildren(...r.explanation.map(e => {
+    const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span"), up = e.direction === "disorder";
+    a.textContent = FEATURES[e.feature] || (plain.includes(" " + e.feature + " ") ? "" : "нет ") + "«" + e.feature + "»";
+    b.textContent = up ? "↑ повышает" : "↓ снижает"; b.className = up ? "up" : "down";
+    li.append(a, b); return li;
+  }));
+  $("tech").textContent = "Модель " + r.model_version + ", расчёт за " + Math.round(r.latency_ms) + " мс";
+  note(n < 10 ? "В тексте меньше 10 слов. На коротких текстах модель ошибается чаще." : "");
+}
+function stopTyping() { clearInterval(typing); typing = null; $("fill").textContent = "Ввести пример"; }
+$("fill").onclick = () => {
+  const s = PATIENTS[current].sample, box = $("text");
+  if (typing || matchMedia("(prefers-reduced-motion: reduce)").matches) { stopTyping(); box.value = s; changed(0); return; }
+  box.value = ""; changed(); $("fill").textContent = "Показать сразу";
+  let i = 0;
+  typing = setInterval(() => { i += 1; box.value = s.slice(0, i); changed(); if (i >= s.length) stopTyping(); }, 40);
+};
+$("clear").onclick = () => { stopTyping(); $("text").value = ""; changed(); $("text").focus(); };
+$("text").oninput = () => { stopTyping(); changed(); };
+open(0);
+</script>
+</body>
+</html>

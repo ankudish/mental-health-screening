@@ -115,6 +115,19 @@ services:
     depends_on:
       kafka: {condition: service_healthy}
 
+  # ---- demo page of a clinic system (МИС) that calls the API:
+  #      docker compose --profile demo up -d mis-demo  ->  http://localhost:8050
+  mis-demo:
+    <<: *app
+    profiles: ["demo"]
+    command: ["uvicorn", "demo.mis.app:app", "--host", "0.0.0.0", "--port", "8050"]
+    environment:
+      SCORING_API_URL: http://api:8000
+    ports: ["127.0.0.1:8050:8050"]   # this machine only: the page needs no key
+    volumes: ["./demo:/app/demo:ro"]
+    depends_on:
+      api: {condition: service_healthy}
+
   # ---- long-running services ----
   api:
     <<: *app
