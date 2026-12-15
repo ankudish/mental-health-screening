@@ -1,5 +1,6 @@
 """Draws docs/architecture.png for the report (run: python docs/make_architecture.py) and, with --slides,
-docs/architecture_slides.png for the presentation: the same layout with box titles only, in a larger font.
+docs/architecture_slides.png for the presentation: the same layout with box titles only, in a larger font, plus
+blue badges with the docker-compose service names on the groups that run in containers.
 
 Labels are in Russian; file, table, topic and endpoint names stay as they are in the code. After drawing, every
 label is checked to lie inside its box / group and no arrow label may cover a box: the script fails otherwise."""
@@ -21,6 +22,7 @@ E = {"src": "#4C78A8", "live": "#C2410C", "proc": "#B7791F", "kafka": "#E8A33D",
 TRAIN = "#2F6DB5"
 REST, KAFKA, PROD = "#D62728", "#F28E00", "#9B2C8A"
 BATCH = TRAIN
+DOCKER = "#1D63ED"
 SLIDES = "--slides" in sys.argv
 FS_TITLE = 13.5 if SLIDES else 10.2
 FS_GROUP = 10.5
@@ -44,6 +46,7 @@ ax.axis("off")
 FITS = []    # (text artist, (x, y, w, h)) - the text must stay inside the rectangle
 BOXES = []   # rectangles of boxes: arrow labels must not cover them
 LABELS = []  # arrow labels
+BADGES = []  # Docker badges (slides only): must not cover boxes, arrow labels or other text
 GROUP_TITLES = []  # group titles sit on the frame edge: checked with the minimal padding
 
 
@@ -103,6 +106,24 @@ def box(x, y, w, h, title, sub="", kind="proc", icon=None, dashed=False):
     return (x, y, w, h)
 
 
+def containers_icon(x, y, color, s=0.62):
+    """A small stack of containers, 3 wide and 2 high; (x, y) is the bottom left corner."""
+    for i, j in [(0, 0), (1, 0), (2, 0), (0.5, 1), (1.5, 1)]:
+        ax.add_patch(Rectangle((x + i * s * 1.25, y + j * s * 1.25), s, s, fc=color, ec="none", zorder=7))
+
+
+def docker_badge(x, y, text, align="center", fs=10.5):
+    """Badge with the compose service names, centred on the group's bottom edge y; x is its centre or left side."""
+    t = ax.text(0, y, text, fontsize=fs, fontweight="bold", color="white", va="center", zorder=7)
+    w, h = _width(t) + 5.4, 2.9
+    x0 = x - w / 2 if align == "center" else x
+    ax.add_patch(FancyBboxPatch((x0, y - h / 2), w, h, boxstyle="round,pad=0,rounding_size=0.9",
+                                fc=DOCKER, ec="white", lw=1.2, zorder=6))
+    containers_icon(x0 + 1.1, y - 0.7, "white")
+    t.set_x(x0 + 4.2)
+    BADGES.append((x0, y - h / 2, w, h))
+
+
 def _anchor(b, side, k=0.5):
     x, y, w, h = b
     return {"r": (x + w, y + h * k), "l": (x, y + h * k), "t": (x + w * k, y + h), "b": (x + w * k, y)}[side]
@@ -155,6 +176,12 @@ for y, h, hw, items in rows:
         ax.plot([lx, lx + 5], [y, y], color=color, lw=2.6 if ls == "-" else 1.8, ls=ls)
         t.set_x(lx + 6)
         lx += 6 + wdt + 4
+    if SLIDES and y == LEGEND[0][0]:
+        t = ax.text(0, y, "в контейнере Docker (имя сервиса)", va="center", fontsize=9.8)
+        ax.add_patch(FancyBboxPatch((lx, y - 1.1), 4.6, 2.2, boxstyle="round,pad=0,rounding_size=0.7", fc=DOCKER,
+                                    ec="none", zorder=6))
+        containers_icon(lx + 1.2, y - 0.7, "white")
+        t.set_x(lx + 5.6)
 
 # columns: x of the group, x and width of its boxes
 G1, G2, G4, G5, G7 = 1, 50, 103, 156, 199
@@ -287,6 +314,15 @@ t = ax.text((mx + apx) / 2, y_bus,
             bbox=dict(fc="white", ec="none", pad=0.6), zorder=4)
 LABELS.append(t)
 
+# ------------------------------------------------------------------ Docker: services from docker-compose.yml
+# Training runs outside the containers: the image only gets the finished model (COPY models in deployment/Dockerfile).
+if SLIDES:
+    docker_badge(G2 + 21, 61.6, "etl · lexicon")
+    docker_badge(G2 + 21, 5.6, "api · kafka · consumer ×2")
+    docker_badge(G4 + 21, 5.6, "postgres · redis")
+    docker_badge(G5 + 3, 5.6, "api", align="left")
+    docker_badge(G7 + 16.5, 5.6, "prometheus · drift-monitor", fs=9.3)
+
 
 # ------------------------------------------------------------------ layout check
 def check_layout(box_pad=0.3):
@@ -307,6 +343,11 @@ def check_layout(box_pad=0.3):
         for other, _ in FITS:
             if bb.overlaps(Bbox(inv.transform(other.get_window_extent(r)))):
                 errs.append(f"label covers text: {t.get_text()[:30]!r} vs {other.get_text()[:30]!r}")
+    for b in BADGES:
+        bb = Bbox.from_bounds(*b)
+        errs += [f"badge covers a box: {b} vs {o}" for o in BOXES if bb.overlaps(Bbox.from_bounds(*o))]
+        errs += [f"badge covers text: {b} vs {t.get_text()[:30]!r}" for t in LABELS + [f[0] for f in FITS]
+                 if bb.overlaps(Bbox(inv.transform(t.get_window_extent(r))))]
     if errs:
         raise SystemExit("\n".join(errs))
 
