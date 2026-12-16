@@ -4,6 +4,7 @@ blue badges with the docker-compose service names on the groups that run in cont
 
 Labels are in Russian; file, table, topic and endpoint names stay as they are in the code. After drawing, every
 label is checked to lie inside its box / group and no arrow label may cover a box: the script fails otherwise."""
+import json
 import sys
 from pathlib import Path
 
@@ -24,6 +25,9 @@ REST, KAFKA, PROD = "#D62728", "#F28E00", "#9B2C8A"
 BATCH = TRAIN
 DOCKER = "#1D63ED"
 SLIDES = "--slides" in sys.argv
+CARD = json.loads((Path(__file__).parents[1] / "models" / "model_card.json").read_text(encoding="utf-8"))
+P_SUICIDAL = f"{CARD['routing']['priority_threshold']:.2f}".replace(".", ",")
+P95 = f"{CARD['latency_ms']['p95_ms']:.0f}"
 FS_TITLE = 13.5 if SLIDES else 10.2
 FS_GROUP = 10.5
 # titles that need a line break at the larger slide font
@@ -73,13 +77,18 @@ def chat_icon(x, y, color):
         ax.add_patch(Rectangle((x + dx - 0.2, y + 2.3), 0.4, 0.4, fc=color, ec=color, zorder=4))
 
 
-def box(x, y, w, h, title, sub="", kind="proc", icon=None, dashed=False):
+def box(x, y, w, h, title, sub="", kind="proc", icon=None, dashed=False, slide_sub=""):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1",
                                 fc="white", ec=E[kind], lw=1.5, ls="--" if dashed else "-", zorder=2))
     BOXES.append((x, y, w, h))
-    if SLIDES:  # titles only
+    if SLIDES:  # titles only, plus slide_sub where the title alone would mislead
         title = SLIDE_WRAP.get(title, title)
         ty = y + h / 2 if not icon else y + h - 6.0
+        if slide_sub:
+            ty += 2.6
+            s = ax.text(x + w / 2, ty - 3.3, slide_sub, ha="center", va="top", fontsize=10.5, color="#333", zorder=3,
+                        linespacing=1.25)
+            FITS.append((s, (x, y, w, h)))
         if icon:
             icon(x + 1.2, ty - 2.2, E[kind])
             t = ax.text(x + 6.8, ty, title, ha="left", va="center", fontsize=FS_TITLE, fontweight="bold",
@@ -224,8 +233,9 @@ lexb = box(B2, 65, W2, 19, "Сборщик лексикона (обогащен�
 # ------------------------------------------------------------------ 3. intake + Kafka
 group(G2, 6, 42, 52, "3. Приём анамнеза и Kafka", "kafka")
 intake = box(B2, 37, W2, 15, "FastAPI: приём анамнеза",
-             "POST /anamnesis (JSON) → 202 + ключ\nмодель выбирает топик: priority / standard\n"
-             "Kafka producer, идемпотентный", "kafka")
+             "POST /anamnesis (JSON) → 202 + ключ\nмодель выбирает топик до записи в Kafka:\n"
+             f"расстройство и P(Suicidal) ≥ {P_SUICIDAL} → priority,\nиначе → standard", "kafka",
+             slide_sub=f"модель: расстройство и\nP(Suicidal) ≥ {P_SUICIDAL} → priority")
 topics = box(B2, 22, W2, 12, "Топики Kafka (по 3 партиции)",
              "anamnesis.incoming.priority / .standard\nanamnesis.dlq — сообщения с ошибкой", "kafka")
 cons = box(B2, 8.5, W2, 11, "Consumer group: 2 экземпляра",
@@ -236,16 +246,18 @@ group(G4, 6, 42, 106, "4. Хранилище (PostgreSQL + Redis)", "store")
 raw = box(B4, 97, W4, 9, "raw.mental_health_posts", "данные как в CSV + источник, хеш строки", "store")
 cln = box(B4, 85, W4, 9, "cleaned.posts", "очищенный текст, метка, event_ts", "store")
 enr = box(B4, 73, W4, 9, "enriched.posts", "20 признаков: психолингвистика + лексикон", "store")
-fea = box(B4, 61, W4, 9, "features.post_features", "13 признаков модели + текст + сплит", "store")
+fea = box(B4 + 4, 61, W4 - 4, 9, "features.post_features", "13 признаков модели + текст + сплит", "store")
 fso = box(B4, 45, W4, 11, "Feature Store offline",
           "text_features_offline: история признаков,\nbackfill по месяцам, point-in-time", "store")
 fsr = box(B4, 32, W4, 9, "Feature Store online (Redis)", "fs:text_features:<id>, TTL 30 дней", "store")
 pred = box(B4, 8.5, W4, 19, "ml.predictions\nml.model_registry · monitoring.*",
            "вероятность, решение, тип состояния;\nтекста нет, ID — псевдоним (HMAC);\n"
            "очередь специалиста; true_label", "store")
-for a, b in [(raw, cln), (cln, enr), (enr, fea)]:
+for a, b in [(raw, cln), (cln, enr)]:
     arrow(a, b, color=TRAIN, src="b", dst="t")
-arrow(fea, fso, "backfill", color=TRAIN, src="b", dst="t", loff=(6, 0))
+arrow(enr, fea, color=TRAIN, src="b", dst="t", ka=(W4 / 2 + 2) / W4)
+# the backfill reads enriched.posts (dates come from cleaned.posts), so its arrow passes features.post_features by
+arrow(enr, fso, "backfill", color=TRAIN, src="b", dst="t", ka=2 / W4, kb=2 / W4, loff=(5.5, -6.0))
 arrow(fso, fsr, "материализация", color=TRAIN, src="b", dst="t", loff=(9, 0))
 
 # ------------------------------------------------------------------ 5. training
@@ -260,11 +272,12 @@ arrow(evalb, art, color=TRAIN, src="b", dst="t")
 # ------------------------------------------------------------------ 6. serving
 group(G5, 6, 36, 52, "6. Обслуживание", "serve")
 api = box(B5, 9, W5, 42, "FastAPI: скоринг\n(2 воркера)",
-          "синхронно:\nPOST /predict, /predict/batch\n→ ответ ~50 мс: вероятность,\n"
-          "уровень риска, тип состояния,\nобъяснение (топ-5 TreeSHAP)\n\n"
+          "синхронно:\nPOST /predict, /predict/batch\nпризнаки считаются из текста\n→ вероятность, уровень риска,\n"
+          f"тип состояния, объяснение\n(p95 расчёта {P95} мс)\n\n"
           "результат из очереди:\nGET /anamnesis/{key}\n\n"
           "служебные: /model/reload,\n/model/info, /features/{id},\n/health, /metrics\n"
-          "ключ X-API-Key, валидация pydantic", "serve")
+          "ключ X-API-Key, валидация pydantic", "serve",
+          slide_sub="признаки считаются\nиз текста на лету")
 
 # ------------------------------------------------------------------ 7. monitoring
 group(G7, 6, 33, 106, "7. Мониторинг", "mon")
@@ -287,7 +300,7 @@ arrow(lexb, etl, "JSON", color=BATCH, src="t", dst="b", loff=(3.4, 0))
 arrow(etl, raw, "SQL", color=BATCH, ka=0.75, kb=0.5, loff=(0, 0))
 arrow(fea, train, "train/val/test", color=TRAIN, ka=0.8, kb=0.3, loff=(0, 0))
 arrow(art, api, "выкладка модели", color=TRAIN, src="b", dst="t", ka=0.88, kb=0.88, loff=(-8.5, 2.4))
-arrow(fsr, api, "онлайн-\nпризнаки", color=PROD, kb=0.66, loff=(0, 0))
+arrow(fsr, api, "GET\n/features", color=PROD, kb=0.66, loff=(0, 0))  # /predict does not read Redis
 
 # REST into the queue: portal / chat-bot and batch exports from the MIS (not the doctor at the appointment)
 arrow(portal, intake, "REST\nPOST\n/anamnesis", color=REST, ka=0.45, kb=0.75, lw=2.0, loff=(0, 0))
@@ -309,7 +322,7 @@ ax.add_patch(FancyArrowPatch((apx, y_bus), (apx, api[1]), arrowstyle="-|>", muta
 ax.add_patch(FancyArrowPatch((mx, y_bus + 0.01), (mx, mis[1]), arrowstyle="-|>", mutation_scale=16,
                              color=REST, lw=3.0, zorder=1))
 t = ax.text((mx + apx) / 2, y_bus,
-            "врач на приёме: REST POST /predict, синхронно, без Kafka → ответ за ~50 мс",
+            f"врач на приёме: REST POST /predict, синхронно, без Kafka → p95 расчёта {P95} мс",
             ha="center", va="center", fontsize=10 if SLIDES else 9, color=REST, fontweight="bold",
             bbox=dict(fc="white", ec="none", pad=0.6), zorder=4)
 LABELS.append(t)
