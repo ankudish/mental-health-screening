@@ -33,3 +33,5 @@ docs/report.pdf
 docs/presentation.html
 docs/presentation.pdf
 docs/presentation.pptx
+docs/build_presentation.py
+docs/architecture_slides.png

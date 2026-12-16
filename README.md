@@ -76,7 +76,7 @@ LightGBM (`src/experiments/single_model.py`) и лучше LogReg в опред�
 ├── deployment/         Dockerfile, Prometheus, alert rules
 ├── models/             артефакты модели + model_card.json (версии, sha256, метрики)
 ├── reports/            JSON с результатами ETL, EDA, экспериментов, гипотез и A/B
-└── docs/               architecture.png, experiment_plan.md, скрипты сборки отчёта и презентации
+└── docs/               architecture.png, experiment_plan.md, скрипт сборки отчёта
 ```
 
 ## Быстрый старт
@@ -199,7 +199,7 @@ pytest -m "not integration"             # только unit
 
 * [docs/architecture.png](docs/architecture.png): архитектурная диаграмма (1.2)
 * [docs/experiment_plan.md](docs/experiment_plan.md): гипотезы и дизайн A/B-теста (1.3)
-* Отчёт и презентация сдаются отдельно и в репозиторий не входят. PDF собираются из `reports/*.json`: `python docs/build_report.py` и `python docs/build_presentation.py`
+* Отчёт и презентация сдаются отдельно и в репозиторий не входят. PDF отчёта собирается из `reports/*.json`: `python docs/build_report.py`
 * [models/model_card.json](models/model_card.json): версия модели, гиперпараметры, метрики, sha256, версии библиотек
 
 ## Важно
